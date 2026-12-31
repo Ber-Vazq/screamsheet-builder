@@ -28,6 +28,7 @@ export function useSheetPersistence(opts: {
     expectedType: "sheet",
     noun: "sheet",
     current: state.sheet,
+    apply:state.history.apply,
     load: state.loadArtifact,
     reset: () => state.resetToTemplate(tpl),
     hash: sheetContentHash,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { assignProfile, getWorkspace, isPacked, ownerRead, queueEdit, remember, problem, outbox, syncOutbox } from "@/lib/workspace";
+import { assignProfile, getWorkspace, isPacked, ownerRead, queueEdit, cacheHandout, gmHeaders, problem, outbox, syncOutbox } from "@/lib/workspace";
 import { nanoid } from "nanoid";
 import { getGmKey } from "@/lib/gmKey";
 import { localStart, releaseStart } from "@/lib/blank";
@@ -67,6 +67,7 @@ export interface PersistenceAdapter<A extends Artifact> {
   /** Word used in messages: "sheet" or "thread". */
   noun: string;
   current: A;
+  apply:(item:A)=>void;
   /** Replace the in-memory artifact; asCopy = the ?load= flow. Returns what was set. */
   load: (a: A, asCopy: boolean) => A;
   /** Reset to the template's starting content. Returns what was set. */
@@ -256,7 +257,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
         return {raw:item as unknown as StoredRecord,mode:isUpdate?"update" as const:"create" as const,sentHash,draftKeyAtSend,offline:true,ownerKey};
       }
       const res = isUpdate
-        ? await apiRequest("PUT", `/api/screamsheets/${editingId}?owner=${encodeURIComponent(ownerKey)}`, payload)
+        ? await apiRequest("PUT", `/api/screamsheets/${encodeURIComponent(editingId!)}`, payload,gmHeaders(ownerKey))
         : await apiRequest("POST", "/api/screamsheets", payload);
       return { raw: (await res.json()) as StoredRecord, mode: isUpdate ? ("update" as const) : ("create" as const), sentHash, draftKeyAtSend,offline:false,ownerKey };
     },
@@ -288,7 +289,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
         return;
       }
       if(ownerKey){
-        isPacked(ownerKey).then(async ready=>{if(ready)await remember(ownerKey,"doc:"+id,raw)}).catch(problem);
+        cacheHandout(ownerKey,raw as unknown as Artifact).catch(problem);
         if(mode==="create")assignProfile(ownerKey,id).catch(problem);
         queryClient.invalidateQueries({queryKey:["studio",ownerKey]});
       }
@@ -384,7 +385,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
     privateStart,setPrivateStart,queued,
     applyContent:(item:Artifact)=>{
       const cur=adapterRef.current.current;
-      if(item.type===cur.type)adapterRef.current.load({...item,id:cur.id,shareSlug:cur.shareSlug,template:cur.template} as A,false);
+      if(item.type===cur.type)adapterRef.current.apply({...item,id:cur.id,shareSlug:cur.shareSlug,template:cur.template} as A);
     },
     editingId,
     shareUrl,

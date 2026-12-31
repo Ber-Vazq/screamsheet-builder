@@ -38,6 +38,7 @@ export default function EmailBuilder() {
     noun: "thread",
     current: thread,
     load: state.loadArtifact,
+    apply:state.history.apply,
     reset: () => state.resetToTemplate(tpl),
     hash: emailThreadContentHash,
   };

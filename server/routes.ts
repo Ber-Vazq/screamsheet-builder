@@ -131,7 +131,7 @@ export async function registerRoutes(
 
   // List ONLY the sheets owned by the GM key in ?owner=. No key -> empty list.
   app.get("/api/screamsheets", async (req, res) => {
-    const owner = String(req.query.owner ?? "").trim();
+    const owner = ownerHeader(req.get("X-GM-Key"))||String(req.query.owner ?? "").trim();
     if (req.query.summary === "1") {
       res.set("Cache-Control", "private, no-store").json(listSummaries(owner, req.query.page, req.query.kind));
       return;
@@ -145,7 +145,7 @@ export async function registerRoutes(
 
   // Update a screamsheet in place, only if the GM key matches
   app.put("/api/screamsheets/:id", async (req, res) => {
-    const owner = String(req.query.owner ?? "").trim();
+    const owner = ownerHeader(req.get("X-GM-Key"))||String(req.query.owner ?? "").trim();
     const meta = readMeta(req.body, res);
     if (meta === undefined) return;
     const data = readBody(req.body, meta, res);
@@ -160,7 +160,7 @@ export async function registerRoutes(
 
   // Delete a screamsheet, only if the GM key matches
   app.delete("/api/screamsheets/:id", async (req, res) => {
-    const owner = String(req.query.owner ?? "").trim();
+    const owner = ownerHeader(req.get("X-GM-Key"))||String(req.query.owner ?? "").trim();
     const result = await storage.deleteScreamsheet(req.params.id, owner);
     if (result === "notfound") return res.status(404).json({ error: "Not found" });
     if (result === "forbidden")

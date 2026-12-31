@@ -66,6 +66,6 @@ export function useEditHistory<T extends Artifact>(init: () => T) {
   return [
     h.now,
     change,
-    { undo, redo, canUndo: !!h.past.length, canRedo: !!h.future.length },
+    { undo, redo, apply:(item:T)=>change(()=>item), canUndo: !!h.past.length, canRedo: !!h.future.length },
   ] as const;
 }

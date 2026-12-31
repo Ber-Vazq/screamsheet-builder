@@ -14,7 +14,7 @@ import { withheld,publicHandout,ownerHeader } from "../../shared/publicHandout.j
 
 function getOwner(req: VercelRequest): string {
   const raw = Array.isArray(req.query.owner) ? req.query.owner[0] : req.query.owner;
-  return (raw ?? "").trim();
+  return ownerHeader(req.headers?.["x-gm-key"])||(raw ?? "").trim();
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {

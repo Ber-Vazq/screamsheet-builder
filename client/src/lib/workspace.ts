@@ -72,6 +72,88 @@ export async function clearPack(key: string) {
   if (names.some((k) => k.startsWith(dir + "pending:")))
     throw Error("Sync outstanding edits before removing this offline copy.");
   await Promise.all(names.map((k) => del(k, store)));
+  if (
+    !(await keys<string>(store)).some((k) => k.endsWith(":packed")) &&
+    "caches" in window
+  ) {
+    await caches.delete("screamsheet-static-v1");
+    const worker = await navigator.serviceWorker?.getRegistration("/");
+    if (worker?.active?.scriptURL === location.origin + "/offline.js")
+      await worker.unregister();
+  }
+}
+export async function preparePack(
+  owner: string,
+  report: (message: string) => void,
+) {
+  if (!navigator.onLine || !owner)
+    throw Error("Connect to prepare your offline copy.");
+  if (!("serviceWorker" in navigator && "caches" in window))
+    throw Error("Use a secure browser window with offline storage enabled.");
+  if ((await outbox(owner)).length)
+    throw Error("Resolve unsynced handouts first.");
+  report("Saving editor, fonts and templates…");
+  const files: string[] = await (
+    await fetch("/offline-files.json", { cache: "no-store" })
+  ).json();
+  if (!files.length || !files.every((x) => /^(assets|fonts)\//.test(x)))
+    throw Error("Offline editor unavailable in this build.");
+  const cache = await caches.open("screamsheet-static-v1");
+  const urls = ["/", ...files.map((x) => "/" + x)];
+  await cache.addAll(urls.map((url) => new Request(url, { cache: "reload" })));
+  await navigator.serviceWorker.register("/offline.js");
+  await navigator.serviceWorker.ready;
+  const w = await loadDesk(owner);
+  const titles = await libraryItems(owner);
+  let i = 0;
+  const total = titles.length + w.resources.length;
+  const write = async (slot: string, value: unknown) => {
+    if (owner !== getGmKey() || !navigator.onLine)
+      throw Error("Interrupted. Reopen your library and retry.");
+    await remember(owner, slot, value);
+    report("Saved " + ++i + " of " + total + " files…");
+  };
+  for (const item of titles)
+    await write("doc:" + item.id, await ownerRead(item.id, owner));
+  for (const entry of w.resources)
+    await write(entry.slot, await resource(entry.slot, owner));
+  const dir = await prefix(owner);
+  const keep = new Set([
+    ...titles.map((i) => "doc:" + i.id),
+    ...w.resources.map((r) => r.slot),
+  ]);
+  for (const k of await keys<string>(store)) {
+    if (!k.startsWith(dir)) continue;
+    const slot = k.slice(dir.length);
+    if (/^(doc:|asset_|template_)/.test(slot) && !keep.has(slot))
+      await del(k, store);
+  }
+  await remember(owner, "workspace", w);
+  await remember(owner, "titles", titles);
+  await remember(owner, "packed", Date.now());
+}
+export async function cacheHandout(owner: string, item: Artifact) {
+  if (!(await isPacked(owner))) return;
+  const { id, title, type, template, createdAt } = item;
+  await remember(owner, "doc:" + id, item);
+  await update<Summary[]>(
+    (await prefix(owner)) + "titles",
+    (prev) => [
+      { id, title, type, template, createdAt },
+      ...(prev || []).filter((x) => x.id !== id),
+    ],
+    store,
+  );
+}
+export async function forgetHandout(owner: string, id: string) {
+  if (!(await isPacked(owner))) return;
+  const dir = await prefix(owner);
+  await del(dir + "doc:" + id, store);
+  await update<Summary[]>(
+    dir + "titles",
+    (prev) => (prev || []).filter((x) => x.id !== id),
+    store,
+  );
 }
 export async function isPacked(key: string) {
   if (!key) return false;
@@ -83,11 +165,15 @@ export async function libraryItems(owner: string, signal?: AbortSignal) {
   for (let page = 0; !signal?.aborted; page++) {
     const params = new URLSearchParams({
       summary: "1",
-      owner,
       page: String(page),
     });
     const result: LibraryPage = await (
-      await apiRequest("GET", library + "?" + params)
+      await apiRequest(
+        "GET",
+        library + "?" + params,
+        undefined,
+        gmHeaders(owner),
+      )
     ).json();
     items.push(...result.items);
     if (!result.more) break;
@@ -183,6 +269,7 @@ export async function resource<T>(
     .payload;
 }
 export async function putResource(label: string, payload: Artifact | string) {
+  const owner = getGmKey();
   const slot =
     (typeof payload === "string" ? "asset_" : "template_") + nanoid();
   await studio({
@@ -191,7 +278,9 @@ export async function putResource(label: string, payload: Artifact | string) {
     label,
     payload: typeof payload === "string" ? payload : { ...payload },
   });
-  await queryClient.invalidateQueries({ queryKey: query(getGmKey()) });
+  if (await isPacked(owner))
+    await remember(owner, slot, payload).catch(problem);
+  await queryClient.invalidateQueries({ queryKey: query(owner) });
   return slot;
 }
 export function getWorkspace(owner = getGmKey()) {
@@ -267,9 +356,18 @@ export async function outbox(key: string) {
 }
 export async function discardPending(key: string, id: string) {
   await del((await prefix(key)) + "pending:" + id, store);
+  if (id.startsWith("local_")) await forgetHandout(key, id);
+  else if (navigator.onLine) {
+    try {
+      await cacheHandout(key, await ownerRead(id, key));
+    } catch {
+      await forgetHandout(key, id);
+    }
+  }
+  window.dispatchEvent(new Event("outbox-changed"));
 }
 export async function assignProfile(key: string, id: string, profile?: string) {
-  const w = getWorkspace(key);
+  const w = getWorkspace(key) ?? (profile ? await loadDesk(key) : undefined);
   const current = w?.desk.profiles.find(
     (p) => p.id === (profile ?? w.desk.active),
   );
@@ -293,7 +391,7 @@ let syncing: Promise<void> | undefined;
 export function syncOutbox(key = getGmKey()) {
   if (!key || !navigator.onLine) return Promise.resolve();
   if (syncing) return syncing;
-  syncing = (async () => {
+  const sync = async () => {
     const dir = await prefix(key);
     let changed = false,
       failed = false;
@@ -303,14 +401,9 @@ export function syncOutbox(key = getGmKey()) {
       try {
         const res = await apiRequest(
           p.create ? "POST" : "PUT",
-          p.create
-            ? library
-            : library +
-                "/" +
-                encodeURIComponent(id) +
-                "?owner=" +
-                encodeURIComponent(key),
+          p.create ? library : library + "/" + encodeURIComponent(id),
           { ...p.body, ownerKey: key },
+          gmHeaders(key),
         );
         const saved: Artifact = await res.json();
         if (
@@ -342,7 +435,12 @@ export function syncOutbox(key = getGmKey()) {
         variant: "destructive",
       });
     window.dispatchEvent(new Event("outbox-changed"));
-  })().finally(() => {
+  };
+  syncing = (
+    navigator.locks
+      ? navigator.locks.request("screamsheet-outbox", sync)
+      : sync()
+  ).finally(() => {
     syncing = undefined;
   });
   return syncing;
@@ -357,6 +455,9 @@ export function observeConnection() {
     if (getGmKey()) syncOutbox().catch(() => {});
   };
   window.addEventListener("online", resume);
+  window.addEventListener("offline", () => {
+    if (getGmKey()) invalidate();
+  });
   window.addEventListener("gm-key-changed", resume);
   resume();
 }

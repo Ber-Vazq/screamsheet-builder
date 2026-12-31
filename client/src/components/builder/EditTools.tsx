@@ -14,11 +14,12 @@ import {
   detached,
   resolveFields,
 } from "@/lib/studio";
-import { useWorkspace, putResource, problem } from "@/lib/workspace";
+import { useWorkspace, putResource, problem, studio } from "@/lib/workspace";
 import { applyContact } from "@/lib/campaigns";
 import { variables } from "@shared/studio";
 import type { Artifact } from "@shared/artifact";
 import { useToast } from "@/hooks/use-toast";
+import { Versions } from "./Versions";
 
 export default function EditTools({
   item,
@@ -53,7 +54,14 @@ export default function EditTools({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const { toast } = useToast();
-  const { owner, campaign, desk } = useWorkspace();
+  const { owner, campaign, desk, stages, reload } = useWorkspace();
+  const editId = persistence.editingId;
+  const mode =
+    editId && stages[editId] != null
+      ? stages[editId] === 0
+        ? "private"
+        : "queue"
+      : "public";
   const profile =
     desk.profiles.find(
       (p) => p.id === desk.tags[persistence.editingId || ""]?.profile,
@@ -150,6 +158,60 @@ export default function EditTools({
       <Button size="sm" variant="ghost" onClick={launch}>
         Tools <kbd className="hidden sm:inline ml-2 text-xs">Ctrl K</kbd>
       </Button>
+      {owner && editId && !editId.startsWith("local_") && (
+        <>
+          <Versions
+            key={editId}
+            id={editId}
+            current={item}
+            blocked={
+              persistence.dirty || persistence.isSaving || persistence.queued
+            }
+            restore={persistence.applyContent}
+          />
+          <label className="text-sm flex items-center gap-2 ml-auto">
+            Access
+            <select
+              value={mode}
+              className="h-9 border rounded-md bg-card px-2"
+              disabled={busy}
+              onChange={async (e) => {
+                const next = e.target.value as "private" | "public" | "queue";
+                if (
+                  next === "public" &&
+                  !confirm(
+                    "Allow anyone with the player link to view this handout?",
+                  )
+                )
+                  return;
+                wait(true);
+                try {
+                  await studio({ action: "stage", id: editId, mode: next });
+                  await reload();
+                } catch (error) {
+                  problem(error);
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              <option value="private">GM only</option>
+              <option value="queue">Queued</option>
+              <option value="public">Anyone with link</option>
+            </select>
+          </label>
+        </>
+      )}
+      {owner && !editId && (
+        <label className="text-sm ml-auto flex gap-2 items-center">
+          <input
+            type="checkbox"
+            checked={persistence.privateStart}
+            onChange={(e) => persistence.setPrivateStart(e.target.checked)}
+          />
+          GM only until revealed
+        </label>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-auto">
           <DialogTitle>Handout tools</DialogTitle>

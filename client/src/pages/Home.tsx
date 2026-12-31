@@ -9,7 +9,8 @@ import StudioShelf from "@/components/StudioShelf";
 import { bookmarks,mark } from "@/lib/bookmarks";
 import CampaignDesk from "@/components/CampaignDesk";
 import CampaignProfiles from "@/components/CampaignProfiles";
-import { invalidate,libraryItems } from "@/lib/workspace";
+import Recovery from "@/components/Recovery";
+import { invalidate,libraryItems,gmHeaders,forgetHandout,problem } from "@/lib/workspace";
 import { PAGE_SIZE } from "@shared/library";
 import { latestDraftPath } from "@/lib/drafts";
 import { getGmKey, setGmKey, clearGmKey } from "@/lib/gmKey";
@@ -79,8 +80,8 @@ export default function Home() {
         const all=(await libraryItems(gmKey)).filter(a=>filter==="all"||a.type===filter);
         return {items:all.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE),more:all.length>(page+1)*PAGE_SIZE};
       }
-      const params = new URLSearchParams({owner:gmKey,summary:"1",page:String(page),kind:filter});
-      const res = await apiRequest("GET", "/api/screamsheets?" + params);
+      const params = new URLSearchParams({summary:"1",page:String(page),kind:filter});
+      const res = await apiRequest("GET", "/api/screamsheets?" + params,undefined,gmHeaders(gmKey));
       return res.json();
     },
   });
@@ -88,8 +89,9 @@ export default function Home() {
 
   const del = useMutation({
     mutationFn: (id: string) =>
-      apiRequest("DELETE", `/api/screamsheets/${id}?owner=${encodeURIComponent(gmKey)}`),
-    onSuccess: () => {
+      apiRequest("DELETE", `/api/screamsheets/${encodeURIComponent(id)}`,undefined,gmHeaders(gmKey)),
+    onSuccess: (_,id) => {
+      forgetHandout(gmKey,id).catch(problem);
       invalidate(gmKey);
       toast({ title: "Moved to trash", description: "Restore it from Backups & recovery." });
     },
@@ -161,6 +163,7 @@ export default function Home() {
 
         {hasKey && <CampaignProfiles key={"profile"+gmKey}/>}
         {hasKey && <CampaignDesk key={gmKey} owner={gmKey}/>}
+        {hasKey && <Recovery key={"restore"+gmKey}/>}
         {!hasKey ? (
           <div className="border border-card-border p-6 hud-panel hud-brackets bg-card/50">
             <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-primary mb-2" style={{ fontFamily: "'Share Tech Mono',monospace" }}>
