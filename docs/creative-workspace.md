@@ -1,34 +1,24 @@
 # Creative workspace
 
+Choose **Start blank** to make a handout from scratch. A format controls the starting layout, while a setting controls the visual defaults. For persistent campaigns, handout privacy, offline work or a live game, see the [campaign studio guide](campaign-studio.md).
+
 ## Start blank
 
-Choose a format independently of the setting. A fantasy newspaper and a fantasy letter can share an outlet but start with different block layouts. A text starts with two participants and an empty message. An email starts with a sender, optional recipient and subject. The preview's placeholder copy is not inserted.
-
-Change the name under Masthead or change the people in the thread editor. The opaque new-draft route identifies a local draft, not a share link. Save first and use the player URL or its QR code.
+1. Pick Newspaper, Notice, Letter, Poster, Email or Text. Choose Custom, Cyberpunk, Fantasy, Sci-fi, Horror, Western or Modern independently.
+2. Name the outlet, author or sender. Enter the details appropriate to the format, such as a tagline, recipient, subject or platform. A campaign can supply defaults and a directory entry. Uncheck the defaults to start independently.
+3. Open the editor. A text starts with two participants and an empty message; email starts with the sender, optional recipient and subject. Preview placeholders are not inserted as prose. The opaque draft route is not a player link.
 
 ## Edit and reuse
 
-- Click a block in the sheet preview to return to its editor. Use the block title to fold it, or use Insert and Duplicate below it.
-- Use Undo and Redo for up to 50 grouped changes. Opening a different document resets that history. Fields keep native text undo.
-- Ctrl or Command with S saves, Enter previews, K opens Tools. Outside text fields, Z undoes, Shift Z redoes and D duplicates a selected print block.
-- Save as template takes a device-local snapshot. Put placeholders such as {{city}} in the copy and fill them under My templates. Copies do not track later template edits.
-- Tools also downloads a JSON backup. Import trusted files smaller than 12 MB under My templates. Keep backups private: they contain the written content and embedded images. They do not transfer library ownership or restore an existing player URL.
-- Image framing and filters are visual effects, not redaction. Read mode and image enlargement show the original. Never include secret information in cropped areas.
-- The regular PDF fits one US Letter page. Tools offers full-width printing for long layouts. It divides a rendered image near quiet rows, not semantic paragraphs. Check page boundaries before printing.
+- **Navigate:** Select a preview item to focus its editor. Collapse, insert, duplicate or reorder blocks. Folding a block is not the same as hiding it from players. Use the row visibility menu for that.
+- **Search:** Press Ctrl/Cmd + K for Tools or Alt + Up/Down to select an adjacent item. Ctrl/Cmd + Enter focuses the preview; Esc returns to the editor. Text fields keep native undo.
+- **Save:** Use Ctrl/Cmd + S. With a GM key, select **GM only until revealed** for unreleased material. A regular shared save is readable by anyone with the link. Use a player URL or QR code, never your editor address.
+- **Reuse:** Save a template in your GM library or only on this device. Fill placeholders like `{{city}}` before opening an independent copy. Import trusted handout JSON under **My templates & editable backups**. Backups include GM-only content.
+- **Print:** Use **Pages & layout** for independent pages. A standard PDF fits each authored page to one Letter page; the full-width option can split long layouts. Check the print preview before printing.
+- **Images:** Frame and filter changes are visual, not redactions. Read mode and enlargement can show the original. Never include secrets in cropped-out areas.
 
-## Run a session
+## Existing workspaces
 
-1. Unlock a GM library. Expand Campaigns, search & run session to load title summaries across library pages. Use the campaign and session fields to create folders. Star recurring handouts.
-2. Queue saved handouts in reveal order. Remove and requeue to move a handout to the end.
-3. Create a session link or select an existing archive. Share the archive URL or QR code, not the builder URL.
-4. Press Reveal next. An open, foreground archive checks for changes every eight seconds. Players can return to the archive with Back and bookmark it locally.
+Already have local folders, stars or templates? Unlock the same GM key, then choose **Import device organizer** when offered and **Copy to library** on any device templates you want to sync. Importing an old reveal queue now closes those handout links until release. The active server queue enforces access, not just discovery.
 
-The archive is an ordinary owner-scoped sheet with the reserved template session-index. Its brief blocks contain generic numbered labels and already revealed IDs. No migration is needed. Use one controlling GM tab: simultaneous updates are not merged. Deleting the archive does not revoke direct handout links. Existing player URLs are accessible to anyone who has them. The queue controls discovery, not access to those URLs.
-
-## Storage boundaries
-
-The GM library and revealed archive persist on the server. Templates, campaign labels, session folders, stars, the pending queue, bookmarks, reader size and drafts are browser-local. Locking the library does not erase local templates or bookmarks. Avoid shared browser profiles for sensitive content. Clearing site data removes local work. Save or back up important drafts first.
-
-## Local verification
-
-Run npm run check, npm test and npm run build. Start the production server on localhost:5000 with a disposable SQLite database. Run python script/e2e-studio.py with Playwright Chromium and pdfinfo installed. Never point the script at production. It creates handouts and an archive, verifies a downloaded PDF and JSON import, and checks a separate player context before and after reveal.
+Use [Run session and the projector](campaign-studio.md#live-session-and-projector) to publish clues. See [recovery and transfer](campaign-studio.md#recovery-and-transfer) before clearing browser storage, and [hosted setup](../SUPABASE_VERCEL_GUIDE.md) before upgrading an existing deployment.
