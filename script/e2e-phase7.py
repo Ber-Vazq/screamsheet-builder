@@ -78,13 +78,18 @@ with sync_playwright() as p:
     pg.wait_for_selector("[data-sheet]", timeout=10000)
     pg.unroute("**/api/screamsheets/legacy001")
 
+    pg.emulate_media(reduced_motion="reduce")
     with pg.expect_download() as dl:
         pg.click("[data-testid=button-view-png]")
     check("view PNG export downloads", dl.value.suggested_filename.endswith(".png"))
     pg.wait_for_selector("[data-testid=confirm-flash]", timeout=3000)
     check("export shows confirmation flash", "png exported" in pg.inner_text("[data-testid=confirm-flash]").lower())
+    confirmation = pg.get_by_test_id("confirm-flash")
+    check("reader announces export result", pg.get_by_role("status").filter(has=confirmation).count() == 1)
+    check("reduced motion keeps confirmation still", confirmation.evaluate("el => getComputedStyle(el).animationName") == "none")
     pg.wait_for_timeout(2200)
     check("flash goes away on its own", pg.locator("[data-testid=confirm-flash]").count() == 0)
+    pg.emulate_media(reduced_motion="no-preference")
 
     # --- builder: credit line, disclaimer, share link format, flash ---
     pg.goto(B + "#/build/nct-tech"); pg.wait_for_selector("[data-sheet]")

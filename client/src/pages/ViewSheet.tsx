@@ -109,7 +109,7 @@ export default function ViewSheet() {
       <div className="pointer-events-none fixed inset-0 hud-grid-field" aria-hidden />
       <div className="pointer-events-none fixed inset-0 hud-radial" aria-hidden />
       <div className="pointer-events-none fixed inset-0 hud-scanlines" aria-hidden />
-      <ConfirmFlash flash={flash} />
+      <ConfirmFlash flash={flash} announce />
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto max-w-5xl px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
           <div className="min-w-0 flex-1"><BrandMark /></div>
