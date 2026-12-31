@@ -1,5 +1,6 @@
--- Empty Supabase projects only. Run once, BEFORE the numbered migrations.
--- Fail if the base table already exists rather than changing an existing library.
+-- First recorded migration. This is the safe replay for an EMPTY project,
+-- not a copy of the prototype's public policies. Fail on an existing table:
+-- a missing history record must be reconciled rather than silently accepted.
 begin;
 create table public.screamsheets (
   id text primary key,
@@ -8,10 +9,9 @@ create table public.screamsheets (
   branding jsonb not null,
   settings jsonb not null,
   blocks jsonb not null,
-  created_at bigint not null,
-  owner_key text
+  created_at bigint not null
 );
 alter table public.screamsheets enable row level security;
 revoke all on table public.screamsheets from public, anon, authenticated;
-grant select, insert, update, delete on table public.screamsheets to service_role;
+grant select, insert, delete on table public.screamsheets to service_role;
 commit;

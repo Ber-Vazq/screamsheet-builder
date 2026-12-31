@@ -41,7 +41,7 @@ bash script/run-browser.sh benchmark
 
 The browser runner requires Bash, curl, Python 3 (as `python`), Playwright Chromium and `pdfinfo` from Poppler. Install the Python package and browser with `python -m pip install playwright` and `python -m playwright install chromium`. Each suite gets its own server, port and disposable SQLite database. Pass suite names to run a subset, for example `bash script/run-browser.sh campaign presentation offline`. Do not run fixture seeders against real campaign data.
 
-`test:studio` exercises player projections, document editing, the PostgreSQL bootstrap and migrations via disposable PGlite, and Vercel handlers with a stubbed Supabase client. Expected corrupt-row fixtures log decode warnings. Local tests do not verify a deployed Supabase project.
+`test:studio` exercises player projections, document editing, fresh PostgreSQL setup, a populated Phase 21 backup restore and upgrade in disposable PGlite, and Vercel handlers with a stubbed Supabase client. Expected corrupt-row fixtures log decode warnings. Local tests do not verify a deployed Supabase project.
 
 The separate [player benchmark](docs/campaign-studio.md#player-page-benchmark) checks a 128 KiB compressed JavaScript budget for the legacy share route. It reports timing without using machine-dependent elapsed time as a pass or fail condition.
 
@@ -49,4 +49,4 @@ The separate [player benchmark](docs/campaign-studio.md#player-page-benchmark) c
 
 The UI uses React, TypeScript, Vite, Tailwind, wouter hash routes and TanStack Query. Production uses Vercel functions and Supabase PostgreSQL, separate from the Express/SQLite development backend.
 
-**Before deploying this version**, follow the [rollout guide](SUPABASE_VERCEL_GUIDE.md) and apply the [studio migration](supabase/migrations/20261231000100_studio.sql) to the intended database after approval. Build and merge do not run migrations. Keep the service role server-only, keep RLS enabled and never grant browsers direct table or studio function access.
+**Before deploying this version**, follow the [rollout guide](SUPABASE_VERCEL_GUIDE.md). Verify the seven baseline versions and the [studio migration](supabase/migrations/20261231000100_studio.sql) on isolated staging. The build does not run migrations, but the [Supabase GitHub integration](https://supabase.com/docs/guides/deployment/branching/github-integration) can run them independently on merge. Obtain production approval and verify the database before promoting the matching app. Keep the service role server-only, keep RLS enabled and never grant browsers direct table or studio function access.

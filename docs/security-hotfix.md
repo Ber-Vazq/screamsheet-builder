@@ -2,7 +2,7 @@
 
 This is historical context, not a deployment procedure. For the current schema, migration order, staging checks and rollback precautions, follow the [hosted rollout guide](../SUPABASE_VERCEL_GUIDE.md).
 
-The original prototype allowed browser roles to access the handout table directly. This bypassed the GM ownership checks in the application API. The [lockdown migration](../supabase/migrations/20261028000200_rls_lockdown.sql) removed those grants and public policies. RLS remains enabled.
+The original prototype allowed browser roles to access the handout table directly. This bypassed the GM ownership checks in the application API. The [lockdown migration](../supabase/migrations/20261028181838_rls_lockdown.sql) removed those grants and public policies. RLS remains enabled.
 
 ## Controls to preserve
 

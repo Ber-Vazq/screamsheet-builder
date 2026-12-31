@@ -6,8 +6,8 @@ Goal: the database can hold old and new rows side by side, and **every row the A
 
 | File | Change |
 |---|---|
-| `supabase/migrations/20261028000000_phase4_backup.sql` | Full copy of `screamsheets` into private schema `backup` |
-| `supabase/migrations/20261028000100_phase4_artifact_columns.sql` | Adds nullable `artifact_type`, `schema_version` + a check constraint on allowed types |
+| `supabase/migrations/20261028173424_phase4_backup.sql` | Full copy of `screamsheets` into private schema `backup` |
+| `supabase/migrations/20261028173533_phase4_artifact_columns.sql` | Adds nullable `artifact_type`, `schema_version` + a check constraint on allowed types |
 | `shared/schema.ts` | Drizzle columns `artifactType`, `schemaVersion` (nullable) |
 | `server/storage.ts` | Adds the two columns to local SQLite on startup; **reads now use raw SQL** (see "Gotcha" below) |
 | `shared/artifactCodec.ts` | `isRuntimeArtifact`, `logDecodeFailure`, `deserializeMany`; `.js` import suffixes for Vercel |
@@ -64,32 +64,7 @@ Drizzle's `{ mode: "json" }` columns run `JSON.parse` *during the select*. One c
 
 > **Applied to production on Oct 28, 2026 (12:35 PM CT).** Backup: 398/398 rows, all identical to live, anon role has no access. Columns added as nullable; 0 rows have non-NULL metadata. The live site was checked afterwards and still served share links normally.
 
-Run in this order (Supabase SQL editor, or the migration tool):
-
-1. `supabase/migrations/20261028000000_phase4_backup.sql`
-2. Verify: `select count(*) from backup.screamsheets_pre_phase4;` equals `select count(*) from public.screamsheets;`
-3. `supabase/migrations/20261028000100_phase4_artifact_columns.sql`
-4. Verify: `select count(*) from public.screamsheets where artifact_type is not null or schema_version is not null;` → `0`
-
-**Deploy order doesn't matter.** The old code uses `select("*")` and ignores extra columns, and the new code treats missing or NULL columns as legacy. You can merge the PR before or after the SQL.
-
-### Rollback
-
-- Code: revert the PR. Responses go back to the old shape; no data changed.
-- Columns (only if needed; they're unused until Phase 5):
-  ```sql
-  alter table public.screamsheets drop constraint if exists screamsheets_artifact_type_check;
-  alter table public.screamsheets drop column if exists artifact_type, drop column if exists schema_version;
-  ```
-- Full data restore (last resort, overwrites current rows):
-  ```sql
-  begin;
-  delete from public.screamsheets;
-  insert into public.screamsheets (id, title, template, branding, settings, blocks, created_at, owner_key)
-    select id, title, template, branding, settings, blocks, created_at, owner_key from backup.screamsheets_pre_phase4;
-  commit;
-  ```
-- Once Phase 5 is stable: `drop schema backup cascade;`
+This is a historical record, not a deployment or rollback procedure. Never replace current rows with the Phase 4 snapshot. Follow the [current rollout and recovery guide](../SUPABASE_VERCEL_GUIDE.md) instead.
 
 ## Troubleshooting
 
