@@ -244,6 +244,8 @@ export const EMAIL_TEMPLATES: EmailTemplateDef[] = [
 export const DEFAULT_EMAIL_TEMPLATE = "email-arasaka-legal";
 
 export function getEmailTemplate(id: string | undefined): EmailTemplateDef {
+  if (id && /^blank-[\w-]{12}$/.test(id)) return {id,name:"New email",title:"New email",description:"",style:"webmail",
+    build:()=>({settings:{style:"webmail",clientName:"Mail",mailbox:"",subject:"",classification:"",accent:"#21578d"},messages:[]})};
   return EMAIL_TEMPLATES.find((t) => t.id === id) ?? EMAIL_TEMPLATES[0];
 }
 

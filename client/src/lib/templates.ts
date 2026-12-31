@@ -115,6 +115,7 @@ const blank: TemplateDef = {
 };
 const registry = new Map([...TEMPLATES, ...settingTemplates, blank].map(t => [t.id,t]));
 export function getTemplate(id: string): TemplateDef {
+  if (/^blank-[\w-]{12}$/.test(id)) return {...blank,id};
   return registry.get(id) ?? { ...blank, id, unavailable:true };
 }
 

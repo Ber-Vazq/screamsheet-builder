@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient, getQueryFn } from "@/lib/queryClient";
 import { getGmKey } from "@/lib/gmKey";
+import { localStart, releaseStart } from "@/lib/blank";
 import { useToast } from "@/hooks/use-toast";
 import type { Artifact } from "@shared/artifact";
 import {
@@ -168,13 +169,21 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
           });
         });
     } else {
-      const fresh = adapterRef.current.reset();
+      const seed = localStart(templateId, adapterRef.current.expectedType);
+      if (seed) {
+        adapterRef.current.load(seed as A, false);
+        setBaseHash("local-only");
+        setDraftNote(writeDraft(draftKey({editId:null,loadId:null,template:templateId}),seed,adapterRef.current.hash(seed as A,templateId)));
+        releaseStart(templateId);
+      } else {
+        const fresh = adapterRef.current.reset();
+        startBaseline(fresh, null, draftKey({ editId: null, loadId: null, template: templateId }));
+      }
       setEditingId(null);
       setStoredVersion(null);
       setLastSavedAt(null);
-      startBaseline(fresh, null, draftKey({ editId: null, loadId: null, template: templateId }));
     }
-    setShareUrl(null);
+    setShareUrl(editId ? shareUrlFor(editId) : null);
     return () => {
       cancelled = true;
     };

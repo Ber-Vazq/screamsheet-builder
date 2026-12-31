@@ -8,6 +8,7 @@ import { Analytics } from "@vercel/analytics/react";
 import NotFound from "@/pages/not-found";
 import { lazy, Suspense } from "react";
 const Home = lazy(() => import("@/pages/Home"));
+const NewHandout = lazy(() => import("@/pages/NewHandout"));
 const Builder = lazy(() => import("@/pages/Builder"));
 import ViewSheet from "@/pages/ViewSheet";
 const TextBuilder = lazy(() => import("@/pages/TextBuilder"));
@@ -17,6 +18,7 @@ function AppRouter() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/new" component={NewHandout} />
       <Route path="/build" component={Builder} />
       {/* Phase 8: text threads. Must come before /build/:template. */}
       <Route path="/build/text" component={TextBuilder} />

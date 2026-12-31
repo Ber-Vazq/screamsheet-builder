@@ -99,7 +99,7 @@ export default function Home() {
         <div className="flex flex-wrap gap-2 mt-4">
           {resume && <Button asChild><Link href={resume}>Resume draft</Link></Button>}
           <Button asChild variant={resume ? "outline" : "default"}><Link href="/build/nct-tech">Try a sample</Link></Button>
-          <Button asChild variant="outline"><Link href="/build/blank">Start blank</Link></Button>
+          <Button asChild variant="outline"><Link href="/new">Start blank</Link></Button>
           <Button variant="outline" onClick={() => document.getElementById("library")?.focus()}>Open library</Button>
         </div>
       </section>
@@ -184,7 +184,7 @@ export default function Home() {
         ) : !sheets || sheets.length === 0 ? (
           <div className="border border-dashed border-border p-8 text-center hud-panel bg-card/40">
             <p className="text-muted-foreground text-sm">No screamsheets saved under this GM key yet. Build one and hit Save — it'll be filed under your key.</p>
-            <Link href="/build">
+            <Link href="/new">
               <a><Button className="mt-4" data-testid="button-start-building"><Plus className="w-4 h-4 mr-1" /> Start building</Button></a>
             </Link>
           </div>

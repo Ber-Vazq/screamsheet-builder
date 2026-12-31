@@ -31,7 +31,9 @@ export default function SheetFormPanel({
           {/* Masthead / branding */}
           <fieldset className="border border-card-border bg-card p-4 space-y-3 hud-panel">
             <legend className="px-2 text-xs uppercase tracking-widest text-primary font-semibold">Masthead</legend>
-            <div className="grid grid-cols-2 gap-3">
+            {isCustom && <label className="flex items-center justify-between text-sm">Show status bar
+              <Switch checked={!settings.hideStatus} onCheckedChange={v=>setSettings({...settings,hideStatus:!v})} /></label>}
+            {!settings.hideStatus && <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs text-muted-foreground">Clock</Label>
                 <Input value={settings.clock} onChange={(e) => setSettings({ ...settings, clock: e.target.value })} className="mt-1" data-testid="input-clock" />
@@ -49,6 +51,7 @@ export default function SheetFormPanel({
               )}
             </div>
 
+            }
             {isCustom && (
               <div className="space-y-3 pt-1">
                 <div className="grid grid-cols-2 gap-3">
@@ -74,9 +77,9 @@ export default function SheetFormPanel({
                     <Label className="text-xs text-muted-foreground">Header text</Label>
                     <input type="color" value={branding.headerText} onChange={(e) => setBranding({ ...branding, headerText: e.target.value })} className="mt-1 h-9 w-full rounded border border-border bg-transparent" data-testid="input-headertext" />
                   </div>
-                  <div>
+                  <div className="col-span-3 min-w-0">
                     <Label className="text-xs text-muted-foreground">Custom logo image (optional)</Label>
-                    <div className="flex items-center gap-2 mt-1">
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
                       <input
                         type="file"
                         accept="image/*"
@@ -92,7 +95,7 @@ export default function SheetFormPanel({
                             });
                           reader.readAsDataURL(file);
                         }}
-                        className="text-xs"
+                        className="text-xs w-full max-w-full"
                         data-testid="input-logo-upload"
                       />
                       {branding.logoSrc && (

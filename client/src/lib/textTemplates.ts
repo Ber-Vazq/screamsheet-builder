@@ -128,6 +128,9 @@ export const TEXT_TEMPLATES: TextTemplateDef[] = [
 export const DEFAULT_TEXT_TEMPLATE = "text-cyber";
 
 export function getTextTemplate(id: string | undefined): TextTemplateDef {
+  if (id && /^blank-[\w-]{12}$/.test(id)) return {id,name:"New conversation",title:"New conversation",description:"",platform:"ios",
+    build:()=>({settings:{platform:"ios",headerTitle:"Conversation",headerSubtitle:"",clock:"",selfId:"me",
+      participants:[p("me","You","#4aa8ff"),p("contact","Contact","#21578d")]},messages:[]})};
   return TEXT_TEMPLATES.find((t) => t.id === id) ?? TEXT_TEMPLATES[0];
 }
 

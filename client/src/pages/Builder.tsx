@@ -101,7 +101,7 @@ export default function Builder() {
             categoryRaw={state.categoryRaw}
             setCategoryRaw={state.setCategoryRaw}
             commitCategories={state.commitCategories}
-            isCustom={tpl.id === "custom"}
+            isCustom={sheet.branding.logoStyle === "text" || sheet.branding.logoStyle === "custom-image"}
           />
           <BlockListEditor
             blocks={sheet.blocks}

@@ -80,8 +80,8 @@ function NavActions() {
           </a>
         </Link>
       )}
-      {!onBuilder && (
-        <Link href="/build" data-testid="link-nav-new">
+      {!onBuilder && location !== "/new" && (
+        <Link href="/new" data-testid="link-nav-new">
           <a>
             <Button size="sm" variant="outline" aria-label="New sheet">
               <FilePlus2 className="w-4 h-4 sm:mr-1" />{" "}
