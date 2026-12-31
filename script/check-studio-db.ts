@@ -5,24 +5,45 @@ import assert from "node:assert/strict";
 import { publicHandout } from "../shared/publicHandout";
 import { emptyDesk } from "../shared/studio";
 const pg = new PGlite();
+const sql = (path: string) =>
+  readFile(new URL("../supabase/" + path, import.meta.url), "utf8");
 try {
-  await pg.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-   create table screamsheets(id text primary key, title text not null,template text not null,
-     branding jsonb not null, settings jsonb not null,blocks jsonb not null,created_at bigint not null,
-     owner_key text,artifact_type text,schema_version integer,updated_at bigint);
-   grant select,update,insert,delete on screamsheets to service_role;
-   insert into screamsheets values('a','Case','blank','{}','{}','[]',1,'owner-a'),
+  await pg.exec(
+    "create role anon; create role authenticated; create role service_role bypassrls;",
+  );
+  await pg.exec(await sql("bootstrap.sql"));
+  await pg.exec(`insert into screamsheets values('a','Case','blank','{}','{}','[]',1,'owner-a'),
      ('index','Archive','session-index','{}','{}','[]',2,'owner-a'),
      ('other','Foreign','blank','{}','{}','[]',3,'owner-b');`);
-  const migration = await readFile(
-    new URL(
-      "../supabase/migrations/20261231000100_studio.sql",
-      import.meta.url,
-    ),
-    "utf8",
+  // Run the one-time backup only once. Reapply just the studio migration.
+  for (const file of [
+    "20261028000000_phase4_backup.sql",
+    "20261028000100_phase4_artifact_columns.sql",
+    "20261028000200_rls_lockdown.sql",
+    "20261028000300_phase5_updated_at.sql",
+  ])
+    await pg.exec(await sql("migrations/" + file));
+  const migration = await sql("migrations/20261231000100_studio.sql");
+  await pg.exec(migration);
+  await pg.exec(migration);
+  const count = async (query: string) =>
+    (await pg.query<{ n: number }>(query)).rows[0].n;
+  assert.equal(
+    await count("select count(*)::int n from backup.screamsheets_pre_phase4"),
+    3,
   );
-  await pg.exec(migration);
-  await pg.exec(migration);
+  assert.equal(
+    await count(
+      "select count(*)::int n from screamsheets where embargo is null and trashed_at is null",
+    ),
+    3,
+  );
+  assert.equal(
+    await count(`select count(*)::int n from pg_class
+    where relnamespace='public'::regnamespace and relrowsecurity
+    and relname in ('screamsheets','studio_entries','studio_revisions')`),
+    3,
+  );
   const run = async (action: string, args = {}, owner = "owner-a") =>
     (
       await pg.query<{ v: any }>("select studio_command($1,$2::jsonb) v", [
@@ -30,8 +51,20 @@ try {
         JSON.stringify({ action, ...args }),
       ])
     ).rows[0].v;
-  await pg.exec("set role anon");
-  await assert.rejects(run("open"));
+  for (const role of ["anon", "authenticated"]) {
+    await pg.exec("set role " + role);
+    await assert.rejects(run("open"), { code: "42501" });
+    for (const table of [
+      "screamsheets",
+      "studio_entries",
+      "studio_revisions",
+    ]) {
+      await assert.rejects(pg.query("select 1 from " + table), {
+        code: "42501",
+      });
+    }
+    await pg.exec("reset role");
+  }
   await pg.exec("set role service_role");
   assert.equal((await run("open")).recent.length, 1);
   const desk = { version: 0, payload: emptyDesk() };
@@ -110,7 +143,7 @@ try {
   } as any);
   assert(!JSON.stringify(projection).includes("classified"));
   console.log(
-    "Studio PostgreSQL migration, CAS, private access, reveals, history and recovery passed",
+    "PostgreSQL bootstrap, all migrations, private access, CAS, reveals, history and recovery passed",
   );
 } finally {
   await pg.close();
