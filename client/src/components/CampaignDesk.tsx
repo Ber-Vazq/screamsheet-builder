@@ -150,7 +150,7 @@ function TagEditor({
     </>
   );
 }
-function GmPreview({ id, close }: { id: string; close: () => void }) {
+export function GmPreview({ id, close }: { id: string; close: () => void }) {
   const { owner } = useWorkspace();
   const [player, toggle] = useState(false);
   const [image, expand] = useState("");

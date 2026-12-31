@@ -27,6 +27,27 @@
 [data-reading="high"] article { background: #000; border-color: #fff; }
 [data-reading="high"] article, [data-reading="high"] article * { color: #fff; }
 
+@media screen {
+  [data-testid="pane-edit"] [data-linked] {
+    border-color: hsl(var(--primary));
+    background-color: color-mix(in srgb, hsl(var(--primary)) 5%, hsl(var(--card)));
+  }
+  [data-testid="pane-preview"] :is([data-preview-id],[data-msg-id]) {
+    cursor: pointer;
+  }
+  [data-testid="pane-preview"] :is([data-linked],[data-current="true"]):not([data-capturing] *) {
+    outline: 3px solid #0284c7;
+    outline-offset: 2px;
+  }
+  @media (hover:hover) {
+    [data-testid="pane-preview"] :is([data-preview-id],[data-msg-id]):hover:not([data-capturing] *) {
+      outline: 2px dashed #0284c7;
+      outline-offset: 2px;
+    }
+  }
+}
+@media print { [data-editor-guide] { display:none !important; } }
+
 /* LIGHT MODE (unused — app is dark-first cyberpunk, but kept for shadcn consistency) */
 :root {
   --button-outline: rgba(0, 0, 0, 0.1);

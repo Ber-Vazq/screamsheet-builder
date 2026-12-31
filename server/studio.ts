@@ -54,8 +54,14 @@ function operate(owner:string,c:StudioCommand){
       result.trash=sql.prepare("SELECT id,title,trashed_at AS stamp FROM screamsheets WHERE owner_key=? AND trashed_at IS NOT NULL ORDER BY trashed_at DESC").all(owner) as Workspace["trash"];
       const stages=sql.prepare("SELECT id,embargo FROM screamsheets WHERE owner_key=? AND trashed_at IS NULL AND embargo IS NOT NULL").all(owner) as {id:string;embargo:number}[];
       result.stages=Object.fromEntries(stages.map(r=>[r.id,r.embargo]));
-      const recent=sql.prepare("SELECT id,title,template,artifact_type,created_at,coalesce(updated_at,created_at) AS modified FROM screamsheets WHERE owner_key=? AND trashed_at IS NULL AND template!='session-index' ORDER BY modified DESC,id DESC LIMIT 6").all(owner) as (Parameters<typeof summaryPage>[0][number]&{modified:number})[];
-      result.recent=summaryPage(recent).items.map((s,i)=>({...s,modified:recent[i].modified}));
+      const recent=sql.prepare(`SELECT id,title,template,artifact_type,created_at,coalesce(updated_at,created_at) AS modified,
+        substr(coalesce(branding->>'outlet',settings->>'headerTitle',settings->>'subject',''),1,72) AS heading,
+        CASE WHEN json_extract(blocks,'$[0].visibility') IS NULL THEN
+          substr(coalesce(json_extract(blocks,'$[0].text'),json_extract(blocks,'$[0].body'),''),1,160) ELSE '' END AS excerpt
+        FROM screamsheets WHERE owner_key=? AND trashed_at IS NULL AND template!='session-index'
+          AND json_valid(branding) AND json_valid(settings) AND json_valid(blocks)
+        ORDER BY modified DESC,id DESC LIMIT 6`).all(owner) as (Parameters<typeof summaryPage>[0][number]&{modified:number;heading:string;excerpt:string})[];
+      result.recent=summaryPage(recent).items.map((s,i)=>({...s,modified:recent[i].modified,heading:recent[i].heading,excerpt:recent[i].excerpt}));
       return result;
     }
     case "desk":

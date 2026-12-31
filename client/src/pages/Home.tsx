@@ -8,9 +8,10 @@ import TemplatePicker from "@/components/builder/TemplatePicker";
 import StudioShelf from "@/components/StudioShelf";
 import { bookmarks,mark } from "@/lib/bookmarks";
 import CampaignDesk from "@/components/CampaignDesk";
+import Dashboard from "@/components/Dashboard";
 import CampaignProfiles from "@/components/CampaignProfiles";
 import Recovery from "@/components/Recovery";
-import { invalidate,libraryItems,gmHeaders,forgetHandout,problem } from "@/lib/workspace";
+import { invalidate,libraryItems,gmHeaders,forgetHandout,problem,useWorkspace } from "@/lib/workspace";
 import { PAGE_SIZE } from "@shared/library";
 import { latestDraftPath } from "@/lib/drafts";
 import { getGmKey, setGmKey, clearGmKey } from "@/lib/gmKey";
@@ -48,6 +49,7 @@ export default function Home() {
   const hasKey = gmKey.length > 0;
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [page, setPage] = useState(0);
+  const {stages}=useWorkspace();
 
   const unlock = () => {
     const k = draftKey.trim();
@@ -67,6 +69,7 @@ export default function Home() {
     queryClient.removeQueries({ queryKey: ["/api/screamsheets"] });
     queryClient.removeQueries({ queryKey: ["studio"] });
     queryClient.removeQueries({ queryKey: ["studio-file"] });
+    queryClient.removeQueries({predicate:q=>String(q.queryKey[0]).startsWith("studio-")});
     toast({ title: "Library locked", description: "Your GM key was cleared from this device." });
   };
 
@@ -102,7 +105,7 @@ export default function Home() {
   return (
     <AppShell>
       {/* Hero */}
-      <section className="mb-10 relative border border-card-border bg-card/60 hud-panel hud-brackets px-6 py-6 overflow-hidden">
+      {hasKey ? <Dashboard resume={resume} key={gmKey}/> : <section className="mb-10 relative border border-card-border bg-card/60 hud-panel hud-brackets px-6 py-6 overflow-hidden">
         <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-primary mb-3" style={{ fontFamily: "'Share Tech Mono',monospace" }}>
           <span className="w-2 h-2 bg-primary rounded-full animate-pulse" /> Night City Press Terminal
         </div>
@@ -118,7 +121,7 @@ export default function Home() {
           <Button asChild variant="outline"><Link href="/new">Start blank</Link></Button>
           <Button variant="outline" onClick={() => document.getElementById("library")?.focus()}>Open library</Button>
         </div>
-      </section>
+      </section>}
 
       {!!saved.length&&<details className="mb-5">
         <summary className="cursor-pointer">Player bookmarks on this device ({saved.length})</summary>
@@ -246,9 +249,11 @@ export default function Home() {
                   {s.template!=="session-index" && <Link href={`${builderPath(s)}?edit=${s.id}`}>
                     <a className="flex-1"><Button size="sm" className="w-full" data-testid={`button-edit-${s.id}`}><Pencil className="w-3.5 h-3.5 mr-1" /> Edit</Button></a>
                   </Link>}
+                  {s.id.startsWith("local_")?<span className="text-sm self-center">Offline</span>:stages[s.id]!=null?
+                    <span className="flex-1 text-sm self-center text-center">{stages[s.id]===0?"GM only":"Queued"}</span>:
                   <Link href={`/s/${s.id}`}>
                     <a className="flex-1"><Button size="sm" variant="outline" className="w-full" data-testid={`button-view-${s.id}`}><ExternalLink className="w-3.5 h-3.5 mr-1" /> Open</Button></a>
-                  </Link>
+                  </Link>}
                   {s.template!=="session-index" && <Link href={`${builderPath(s)}?load=${s.id}`}>
                     <a><Button size="sm" variant="secondary" data-testid={`button-duplicate-${s.id}`} aria-label="Duplicate" title="Duplicate as a new copy"><CopyPlus className="w-3.5 h-3.5" /></Button></a>
                   </Link>}

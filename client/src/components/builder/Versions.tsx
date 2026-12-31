@@ -28,6 +28,9 @@ function flatten(a: Artifact) {
     } else if (node !== undefined) fields.set(path, String(node));
   }
   walk(detached(a), "");
+  // A new template can start as a v0 document and be stored as v1.
+  // Its on-disk schema is not a change to the handout.
+  fields.delete("version");
   return fields;
 }
 function display(s?: string) {
@@ -103,6 +106,7 @@ export function Versions({
       <Button
         size="sm"
         variant="ghost"
+        data-testid="open-versions"
         onClick={() => {
           set(true);
           select("");

@@ -400,7 +400,7 @@ function ProfileForm({
           Add variable
         </Button>
       </section>
-      <div className="sticky bottom-0 bg-background py-2 border-t">
+      <div className="sticky bottom-0 bg-background py-3 border-t">
         {error && (
           <p role="alert" className="mb-2 text-destructive">
             {error}
@@ -532,7 +532,7 @@ export default function CampaignProfiles() {
           if (!v) open(undefined);
         }}
       >
-        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-auto">
+        <DialogContent className="max-w-2xl max-h-[90dvh] overflow-auto pb-0 scroll-pb-20">
           <DialogTitle>Campaign profile</DialogTitle>
           <DialogDescription>
             Defaults for new handouts, private to your GM library. Saving

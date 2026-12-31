@@ -81,7 +81,10 @@ begin
     'trash',coalesce((select jsonb_agg(jsonb_build_object('id',id,'title',title,'stamp',trashed_at) order by trashed_at desc)
       from public.screamsheets where owner_key=p_owner and trashed_at is not null),'[]'),
     'recent',coalesce((select jsonb_agg(to_jsonb(r) order by modified desc,id desc) from (
-      select id,title,template,coalesce(artifact_type,'sheet') as type,created_at as "createdAt",coalesce(updated_at,created_at) as modified
+      select id,title,template,coalesce(artifact_type,'sheet') as type,created_at as "createdAt",coalesce(updated_at,created_at) as modified,
+        left(coalesce(branding->>'outlet',settings->>'headerTitle',settings->>'subject',''),72) as heading,
+        case when blocks->0->>'visibility' is null then
+          left(coalesce(blocks->0->>'text',blocks->0->>'body',''),160) else '' end as excerpt
       from public.screamsheets where owner_key=p_owner and trashed_at is null and template!='session-index'
       order by modified desc,id desc limit 6) r),'[]'));
  when 'desk','resource' then
