@@ -10,3 +10,6 @@ if (!window.location.hash) {
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
+if(!/^#\/(s|present)\//.test(location.hash)){
+  void import("./lib/workspace").then(m=>m.observeConnection());
+}

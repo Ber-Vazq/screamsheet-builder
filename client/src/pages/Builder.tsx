@@ -84,7 +84,7 @@ export default function Builder() {
       <ConfirmFlash flash={flash} />
       {tpl.unavailable && <p role="status" className="mb-4">Preset unavailable. Saved content keeps its layout; new blocks use neutral defaults.</p>}
       <div className="space-y-3 mb-4">
-        <EditTools item={sheet} history={state.history} pages={()=>{if(!exporter.exporting)exporter.doExport("pages")}}
+        <EditTools persistence={persistence} item={sheet} history={state.history} pages={()=>{if(!exporter.exporting)exporter.doExport("pages")}}
           preview={()=>{setTab("preview");requestAnimationFrame(()=>document.querySelector('[data-testid="pane-preview"]')?.scrollIntoView({block:"center"}))}}
           save={()=>{if(!persistence.isSaving)persistence.save(persistence.editingId?"update":"create")}}
           duplicate={selected?()=>{const i=sheet.blocks.findIndex(b=>b.id===selected);if(i>=0)focusBlock(state.addBlock(sheet.blocks[i].type,i+1,sheet.blocks[i]));}:undefined}

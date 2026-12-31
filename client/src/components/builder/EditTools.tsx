@@ -8,7 +8,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Undo2, Redo2 } from "lucide-react";
-import { saveSnapshot, downloadBackup } from "@/lib/studio";
+import {
+  saveSnapshot,
+  downloadBackup,
+  detached,
+  resolveFields,
+} from "@/lib/studio";
+import { useWorkspace, putResource, problem } from "@/lib/workspace";
+import { applyContact } from "@/lib/campaigns";
+import { variables } from "@shared/studio";
 import type { Artifact } from "@shared/artifact";
 import { useToast } from "@/hooks/use-toast";
 
@@ -19,7 +27,17 @@ export default function EditTools({
   save,
   duplicate,
   pages,
+  persistence,
 }: {
+  persistence: {
+    editingId: string | null;
+    dirty: boolean;
+    isSaving: boolean;
+    queued: boolean;
+    privateStart: boolean;
+    setPrivateStart: (v: boolean) => void;
+    applyContent: (a: Artifact) => void;
+  };
   pages: () => void;
   item: Artifact;
   history: {
@@ -35,6 +53,13 @@ export default function EditTools({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const { toast } = useToast();
+  const { owner, campaign, desk } = useWorkspace();
+  const profile =
+    desk.profiles.find(
+      (p) => p.id === desk.tags[persistence.editingId || ""]?.profile,
+    ) ?? campaign;
+  const [deviceOnly, local] = useState(false);
+  const [busy, wait] = useState(false);
   function launch() {
     setName(item.title);
     setOpen(true);
@@ -80,11 +105,17 @@ export default function EditTools({
     return () => window.removeEventListener("keydown", handle);
   });
   async function store() {
+    wait(true);
     try {
-      await saveSnapshot(item, name.trim() || item.title);
+      const label = (name.trim() || item.title || "Untitled").slice(0, 180);
+      if (owner && !deviceOnly) await putResource(label, detached(item));
+      else await saveSnapshot(item, label);
       setOpen(false);
       toast({
-        title: "Template saved on this device",
+        title:
+          owner && !deviceOnly
+            ? "Template saved in your library"
+            : "Template saved on this device",
         description: "Open it under My templates on the home page.",
       });
     } catch {
@@ -92,6 +123,8 @@ export default function EditTools({
         title: "Storage unavailable. Download a backup instead.",
         variant: "destructive",
       });
+    } finally {
+      wait(false);
     }
   }
   return (
@@ -121,15 +154,83 @@ export default function EditTools({
         <DialogContent className="max-h-[90dvh] overflow-auto">
           <DialogTitle>Handout tools</DialogTitle>
           <DialogDescription>
-            Save a version or reuse the layout and content. A template is a
-            separate copy on this device.
+            Make a reusable copy or download an editable backup. Backups include
+            GM-only content.
           </DialogDescription>
           <Input
             aria-label="Template name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <Button onClick={store}>Save as template</Button>
+          {owner && (
+            <label className="text-sm">
+              <input
+                type="checkbox"
+                checked={deviceOnly}
+                onChange={(e) => local(e.target.checked)}
+              />{" "}
+              Save template only on this device
+            </label>
+          )}
+          <Button onClick={store} disabled={busy}>
+            Save as template
+          </Button>
+          {profile && (
+            <section className="space-y-2 text-sm border-y py-3">
+              <h3 className="font-semibold">{profile.name}</h3>
+              <p className="break-words text-muted-foreground">
+                {Object.keys(variables(profile))
+                  .map((k) => "{{" + k + "}}")
+                  .join(" · ")}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  persistence.applyContent(
+                    resolveFields(item, variables(profile)),
+                  );
+                  setOpen(false);
+                }}
+              >
+                Fill campaign fields
+              </Button>
+              {profile.directory.length > 0 && (
+                <select
+                  className="block max-w-full bg-card border p-2"
+                  aria-label="Apply directory entry"
+                  value=""
+                  onChange={async (e) => {
+                    const person = profile.directory.find(
+                      (p) => p.id === e.target.value,
+                    );
+                    if (!person) return;
+                    try {
+                      persistence.applyContent(
+                        await applyContact(item, person),
+                      );
+                      setOpen(false);
+                    } catch (err) {
+                      problem(err);
+                    }
+                  }}
+                >
+                  <option value="">
+                    {item.type === "sheet"
+                      ? "Replace outlet & logo"
+                      : item.type === "emailThread"
+                        ? "Set first sender"
+                        : "Set first contact"}
+                  </option>
+                  {profile.directory.map((p) => (
+                    <option value={p.id} key={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </section>
+          )}
           <Button variant="outline" onClick={() => downloadBackup(item)}>
             Download editable backup
           </Button>

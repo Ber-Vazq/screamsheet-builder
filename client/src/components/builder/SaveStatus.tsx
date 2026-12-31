@@ -48,6 +48,9 @@ export function SaveStatusBar({
   let text = "Not saved yet";
   let tone = "text-muted-foreground border-card-border";
   switch (status.kind) {
+    case "queued":
+      text="Saved offline. Waiting to sync.";
+      break;
     case "unsaved":
       icon = <CircleDot className="w-3.5 h-3.5" />;
       text = autosaveEnabled ? "Unsaved changes. Autosaving…" : "Unsaved changes";
@@ -103,7 +106,6 @@ export function SaveStatusBar({
           const key = String(new FormData(e.currentTarget).get("key") || "").trim();
           if (!key) return;
           setGmKey(key);
-          window.dispatchEvent(new Event("gm-key-changed"));
         }}>
           <Input name="key" type="password" required placeholder="Enter or create GM key" aria-label="GM key" />
           <Button type="submit">Use key</Button>

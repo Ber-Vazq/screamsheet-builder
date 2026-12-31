@@ -11,12 +11,47 @@ import {
 } from "@/lib/studio";
 import { startArtifact } from "@/lib/blank";
 import { useToast } from "@/hooks/use-toast";
+import { variables } from "@shared/studio";
+import type { Artifact } from "@shared/artifact";
+import {
+  invalidate,
+  problem,
+  putResource,
+  resource,
+  studio,
+  useWorkspace,
+} from "@/lib/workspace";
+import { detached } from "@/lib/studio";
 
 export default function StudioShelf() {
   const [templates, set] = useState<Snapshot[]>([]);
   const [values, fill] = useState<Record<string, string>>({});
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { campaign, resources, owner } = useWorkspace();
+  const cloud = resources.filter((t) => t.slot.startsWith("template_"));
+  const defaults = variables(campaign);
+  const [loaded, show] = useState<{
+    owner: string;
+    id: string;
+    item: Artifact;
+  }>();
+  useEffect(() => {
+    fill({});
+    show(undefined);
+  }, [owner, campaign?.id]);
+  const all = [
+    ...cloud.map((t) => ({
+      id: t.slot,
+      name: t.label,
+      savedAt: 0,
+      item:
+        loaded?.owner === owner && loaded.id === t.slot
+          ? loaded.item
+          : undefined,
+    })),
+    ...templates,
+  ];
   useEffect(() => {
     listSnapshots()
       .then(set)
@@ -28,22 +63,21 @@ export default function StudioShelf() {
       );
   }, []);
   return (
-    <details
-      className="mb-8 border-y py-4"
-      open={templates.length > 0 || undefined}
-    >
+    <details className="mb-8 border-y py-4" open={all.length > 0 || undefined}>
       <summary className="cursor-pointer font-semibold">
-        My templates &amp; editable backups ({templates.length})
+        My templates &amp; editable backups ({all.length})
       </summary>
       <p className="text-sm my-3 text-muted-foreground">
-        Saved on this device, outside your GM library. Open a copy to leave the
-        original untouched.
+        Open a copy to keep the original untouched.{" "}
+        {owner
+          ? "Library templates sync with this key. Device copies stay here until you copy them."
+          : "Device templates stay in this browser."}
       </p>
-      {templates.map((t) => {
+      {all.map((t) => {
         const fields = Array.from(
           new Set(
             Array.from(
-              JSON.stringify(t.item).matchAll(/\{\{([\w.]+)\}\}/g),
+              JSON.stringify(t.item ?? {}).matchAll(/\{\{([\w.]+)\}\}/g),
               (m) => m[1],
             ),
           ),
@@ -55,32 +89,81 @@ export default function StudioShelf() {
           >
             <div className="flex-1 min-w-32">
               <p className="break-words">{t.name}</p>
-              <small>{new Date(t.savedAt).toLocaleString()}</small>
+              <small>
+                {t.savedAt
+                  ? "Device · " + new Date(t.savedAt).toLocaleString()
+                  : "GM library"}
+              </small>
             </div>
             {fields.map((k) => (
               <label key={k} className="text-sm">
                 {k}
                 <Input
-                  value={values[k] || ""}
+                  value={values[k] ?? defaults[k] ?? ""}
                   onChange={(e) => fill({ ...values, [k]: e.target.value })}
                 />
               </label>
             ))}
             <Button
               size="sm"
-              onClick={() =>
-                navigate(startArtifact(resolveFields(t.item, values)))
-              }
+              onClick={async () => {
+                try {
+                  const item = t.item || (await resource<Artifact>(t.id));
+                  if (!t.item && /\{\{[\w.]+\}\}/.test(JSON.stringify(item))) {
+                    show({ item, id: t.id, owner });
+                    return;
+                  }
+                  navigate(
+                    startArtifact(
+                      resolveFields(item, { ...defaults, ...values }),
+                    ),
+                  );
+                } catch (e) {
+                  problem(e);
+                }
+              }}
             >
-              Use copy
+              {fields.length && t.item ? "Open filled copy" : "Use copy"}
             </Button>
+            {!!t.savedAt && owner && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await putResource(t.name, detached(t.item!));
+                    toast({ title: "Copied to your GM library" });
+                  } catch (e) {
+                    problem(e);
+                  }
+                }}
+              >
+                Copy to library
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
               onClick={async () => {
-                if (!confirm("Remove this device template?")) return;
-                await removeSnapshot(t.id);
-                set((v) => v.filter((x) => x.id !== t.id));
+                if (
+                  !confirm(
+                    "Remove this " +
+                      (t.savedAt ? "device" : "library") +
+                      " template?",
+                  )
+                )
+                  return;
+                try {
+                  if (!t.savedAt) {
+                    await studio({ action: "remove", slot: t.id });
+                    await invalidate();
+                    return;
+                  }
+                  await removeSnapshot(t.id);
+                  set((v) => v.filter((x) => x.id !== t.id));
+                } catch (e) {
+                  problem(e);
+                }
               }}
             >
               Remove

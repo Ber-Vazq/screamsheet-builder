@@ -76,7 +76,7 @@ export default function TextBuilder() {
     >
       <ConfirmFlash flash={flash} />
       <div className="space-y-3 mb-4" data-testid="text-builder">
-        <EditTools item={thread} history={state.history} pages={()=>{if(!exporter.exporting)exporter.doExport("pages")}}
+        <EditTools persistence={persistence} item={thread} history={state.history} pages={()=>{if(!exporter.exporting)exporter.doExport("pages")}}
           preview={()=>{setTab("preview");requestAnimationFrame(()=>document.querySelector('[data-testid="pane-preview"]')?.scrollIntoView({block:"center"}))}}
           save={()=>{if(!persistence.isSaving)persistence.save(persistence.editingId?"update":"create")}}
         />

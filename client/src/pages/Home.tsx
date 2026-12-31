@@ -8,6 +8,9 @@ import TemplatePicker from "@/components/builder/TemplatePicker";
 import StudioShelf from "@/components/StudioShelf";
 import { bookmarks,mark } from "@/lib/bookmarks";
 import CampaignDesk from "@/components/CampaignDesk";
+import CampaignProfiles from "@/components/CampaignProfiles";
+import { invalidate,libraryItems } from "@/lib/workspace";
+import { PAGE_SIZE } from "@shared/library";
 import { latestDraftPath } from "@/lib/drafts";
 import { getGmKey, setGmKey, clearGmKey } from "@/lib/gmKey";
 import AppShell from "@/components/AppShell";
@@ -61,6 +64,8 @@ export default function Home() {
     clearGmKey();
     setGmKeyState("");
     queryClient.removeQueries({ queryKey: ["/api/screamsheets"] });
+    queryClient.removeQueries({ queryKey: ["studio"] });
+    queryClient.removeQueries({ queryKey: ["studio-file"] });
     toast({ title: "Library locked", description: "Your GM key was cleared from this device." });
   };
 
@@ -68,7 +73,12 @@ export default function Home() {
   const { data, isLoading, isError, error, refetch } = useQuery<LibraryPage>({
     queryKey: ["/api/screamsheets", { owner: gmKey, page, filter }],
     enabled: hasKey,
+    networkMode:"always",
     queryFn: async () => {
+      if(!navigator.onLine){
+        const all=(await libraryItems(gmKey)).filter(a=>filter==="all"||a.type===filter);
+        return {items:all.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE),more:all.length>(page+1)*PAGE_SIZE};
+      }
       const params = new URLSearchParams({owner:gmKey,summary:"1",page:String(page),kind:filter});
       const res = await apiRequest("GET", "/api/screamsheets?" + params);
       return res.json();
@@ -80,8 +90,8 @@ export default function Home() {
     mutationFn: (id: string) =>
       apiRequest("DELETE", `/api/screamsheets/${id}?owner=${encodeURIComponent(gmKey)}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/screamsheets"] });
-      toast({ title: "Deleted", description: "Screamsheet removed from your library." });
+      invalidate(gmKey);
+      toast({ title: "Moved to trash", description: "Restore it from Backups & recovery." });
     },
     onError: () => toast({ title: "Delete failed", description: "That sheet isn't tied to your GM key.", variant: "destructive" }),
   });
@@ -149,6 +159,7 @@ export default function Home() {
           )}
         </div>
 
+        {hasKey && <CampaignProfiles key={"profile"+gmKey}/>}
         {hasKey && <CampaignDesk key={gmKey} owner={gmKey}/>}
         {!hasKey ? (
           <div className="border border-card-border p-6 hud-panel hud-brackets bg-card/50">
@@ -220,7 +231,8 @@ export default function Home() {
                   <Button
                     size="icon" variant="ghost"
                     className="shrink-0 text-destructive"
-                    onClick={() => { if (window.confirm("Delete “" + s.title + "”? Its player link will stop working.")) del.mutate(s.id); }}
+                    disabled={del.isPending||!navigator.onLine}
+                    onClick={() => { if (window.confirm("Move “" + s.title + "” to trash? Its player link will stop working.")) del.mutate(s.id); }}
                     data-testid={`button-delete-${s.id}`}
                     aria-label="Delete"
                   >

@@ -45,11 +45,13 @@ export function setGmKey(key: string): void {
   memoryKey = key.trim();
   if (memoryKey) safeSet(memoryKey);
   else safeRemove();
+  window.dispatchEvent(new Event("gm-key-changed"));
 }
 
 export function clearGmKey(): void {
   memoryKey = "";
   safeRemove();
+  window.dispatchEvent(new Event("gm-key-changed"));
 }
 
 export function hasGmKey(): boolean {
