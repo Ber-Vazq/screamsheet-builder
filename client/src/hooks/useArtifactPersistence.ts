@@ -116,7 +116,12 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
   keyRef.current = key;
 
   const dirty = baseHash !== null && currentHash !== baseHash;
-  const hasKey = Boolean(getGmKey());
+  const [hasKey, setHasKey] = useState(() => Boolean(getGmKey()));
+  useEffect(() => {
+    const sync = () => setHasKey(Boolean(getGmKey()));
+    window.addEventListener("gm-key-changed", sync);
+    return () => window.removeEventListener("gm-key-changed", sync);
+  }, []);
   const autosaveEnabled = Boolean(editingId) && hasKey;
 
   const sourceId = editId ?? loadId;
@@ -184,8 +189,15 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
       setDraftNote(null);
       return;
     }
-    const t = setTimeout(() => setDraftNote(writeDraft(key, adapterRef.current.current, currentHash)), DRAFT_DELAY_MS);
-    return () => clearTimeout(t);
+    const snapshot = adapterRef.current.current;
+    const flush = () => writeDraft(key, snapshot, currentHash);
+    setDraftNote(null);
+    const t = setTimeout(() => setDraftNote(flush()), DRAFT_DELAY_MS);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pagehide", flush);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentHash, dirty, key, draftOffer, baseHash]);
 
@@ -218,7 +230,12 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
       failedHashRef.current = null;
       // Only drop the draft if nothing changed while the request was in flight.
       if (currentHashRef.current === sentHash) clearDraft(draftKeyAtSend);
-      if (mode === "create") clearDraft(draftKeyAtSend);
+      else if (mode === "create") {
+        const nextKey = draftKey({ editId: id, loadId: null, template: templateId });
+        const result = writeDraft(nextKey, adapterRef.current.current, currentHashRef.current);
+        if (result === "saved") clearDraft(draftKeyAtSend);
+        setDraftNote(result);
+      }
       setShareUrl(shareUrlFor(id));
       // After a create, switch into edit mode so later saves overwrite it.
       if (mode === "create") setEditingId(id);
@@ -238,7 +255,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
       setSaveError(msg || fallback);
       failedHashRef.current = currentHashRef.current;
       if (!auto) {
-        toast({ title: "Save failed", description: `${fallback} Your edits are kept on this device.`, variant: "destructive" });
+        toast({ title: "Save failed", description: `${fallback} Keep this tab open and retry.`, variant: "destructive" });
       }
     },
   });
@@ -283,9 +300,14 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
     setDraftOffer(null);
   }, []);
 
-  const copyLink = () => {
+  const copyLink = async () => {
     if (shareUrl) {
-      navigator.clipboard?.writeText(shareUrl);
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+      } catch {
+        toast({ title: "Select the link and copy it manually", variant: "destructive" });
+        return;
+      }
       toast({ title: "Copied", description: "Share link copied to clipboard." });
     }
   };

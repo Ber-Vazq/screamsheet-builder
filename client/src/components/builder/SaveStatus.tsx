@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { setGmKey } from "@/lib/gmKey";
 import { Save, Link2, Copy, Check, AlertTriangle, Loader2, CircleDot, History, X } from "lucide-react";
 import type { SaveStatusState } from "@/hooks/useSheetPersistence";
 import type { Draft, DraftWriteResult } from "@/lib/drafts";
@@ -69,10 +70,10 @@ export function SaveStatusBar({
   }
   const hint =
     status.kind === "error"
-      ? "Your edits are kept on this device."
+      ? "Not saved to the server. Keep this tab open and retry."
       : isEditing
         ? autosaveEnabled
-          ? "Autosave on"
+          ? "Autosave on · Changes update the same player link"
           : "Autosave off: set a GM key on the home page"
         : hasGmKey
           ? "Autosave starts after the first save"
@@ -82,7 +83,8 @@ export function SaveStatusBar({
       ? " · Local backup saved without images (too large)"
       : draftNote === "too-large"
         ? " · Too large for a local backup"
-        : "";
+        : draftNote === "saved" ? " · Draft on this device"
+        : draftNote === "unavailable" ? " · Device backup unavailable" : "";
   return (
     <div
       className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs uppercase tracking-widest border px-3 py-2 hud-panel ${tone}`}
@@ -93,6 +95,20 @@ export function SaveStatusBar({
     >
       <span className="flex items-center gap-1.5 font-semibold" data-testid="save-status-text">{icon} {text}</span>
       <span className="text-muted-foreground normal-case tracking-normal" data-testid="save-status-hint">{hint}{draftHint}</span>
+      {!hasGmKey && !isEditing && <details className="normal-case tracking-normal">
+        <summary className="cursor-pointer underline">Use private library</summary>
+        <form className="mt-2 flex gap-2" onSubmit={e => {
+          e.preventDefault();
+          const key = String(new FormData(e.currentTarget).get("key") || "").trim();
+          if (!key) return;
+          setGmKey(key);
+          window.dispatchEvent(new Event("gm-key-changed"));
+        }}>
+          <Input name="key" type="password" required placeholder="Enter or create GM key" aria-label="GM key" />
+          <Button type="submit">Use key</Button>
+        </form>
+        <p className="mt-2">Keep this key private. You’ll need it on other devices.</p>
+      </details>}
       {status.kind === "error" && (
         <Button size="sm" variant="outline" className="h-7 ml-auto" onClick={onRetry} data-testid="button-retry-save">
           Retry

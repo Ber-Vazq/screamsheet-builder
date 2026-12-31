@@ -105,6 +105,7 @@ export const TEMPLATES: TemplateDef[] = [
 ];
 
 export function getTemplate(id: string): TemplateDef {
+  if (id === "blank") return { ...TEMPLATES.find(t => t.id === "custom")!, id, name: "Untitled handout" };
   return TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
 }
 
@@ -166,6 +167,6 @@ export function sheetArtifactFromTemplate(tpl: TemplateDef): SheetArtifact {
     branding: tpl.branding,
     // Phase 7: new sheets carry the credit line by default (toggle in the form).
     settings: { ...tpl.settings, showAttribution: true },
-    blocks: starterBlocks(),
+    blocks: tpl.id === "blank" ? [] : starterBlocks(),
   };
 }

@@ -4,6 +4,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Artifact } from "@shared/artifact";
 import TemplatePicker from "@/components/builder/TemplatePicker";
+import { latestDraftPath } from "@/lib/drafts";
 import { getGmKey, setGmKey, clearGmKey } from "@/lib/gmKey";
 import AppShell from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ function cardSubtitle(a: Artifact): string {
 }
 
 export default function Home() {
+  const [resume] = useState(latestDraftPath);
   const { toast } = useToast();
 
   // GM key state — gates the private library. Seeded from guarded storage.
@@ -89,18 +91,24 @@ export default function Home() {
           <span className="w-2 h-2 bg-primary rounded-full animate-pulse" /> Night City Press Terminal
         </div>
         <h1 className="text-xl font-bold uppercase tracking-tight max-w-3xl" style={{ fontFamily: "'Orbitron',sans-serif" }}>
-          Forge a screamsheet, drop it on your players
+          Make a handout for your next session
         </h1>
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Pick a template, fill in the form, and export a print-ready sheet — or save a shareable link your crew can read in-browser. Built for Cyberpunk tables and any neon-soaked setting.
+          Edit a newspaper, text thread or email. Print it or send players a link. No key needed to try it.
         </p>
+        <div className="flex flex-wrap gap-2 mt-4">
+          {resume && <Button asChild><Link href={resume}>Resume draft</Link></Button>}
+          <Button asChild variant={resume ? "outline" : "default"}><Link href="/build/nct-tech">Try a sample</Link></Button>
+          <Button asChild variant="outline"><Link href="/build/blank">Start blank</Link></Button>
+          <Button variant="outline" onClick={() => document.getElementById("library")?.focus()}>Open library</Button>
+        </div>
       </section>
 
       {/* Templates */}
       <TemplatePicker />
 
       {/* Library */}
-      <section>
+      <section id="library" tabIndex={-1} className="scroll-mt-20">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
             <ShieldCheck className="w-4 h-4" /> Your private library
@@ -200,7 +208,7 @@ export default function Home() {
                   <Button
                     size="icon" variant="ghost"
                     className="shrink-0 text-destructive"
-                    onClick={() => del.mutate(s.id)}
+                    onClick={() => { if (window.confirm("Delete “" + s.title + "”? Its player link will stop working.")) del.mutate(s.id); }}
                     data-testid={`button-delete-${s.id}`}
                     aria-label="Delete"
                   >
