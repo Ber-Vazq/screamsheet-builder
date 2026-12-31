@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { useState } from "react";
 import { Mail, MessageSquare, Newspaper } from "lucide-react";
 import { TEMPLATES } from "@/lib/templates";
 import { settingTemplates } from "@/lib/settingsCatalog";
@@ -177,10 +178,17 @@ function TemplateCard({ id, name, description, active }: { id: string; name: str
 
 /** Template grid: NCT desks first, then other outlets. Each card links to /build/:id. */
 export default function TemplatePicker() {
+  const [kind,pick]=useState("All templates");
   const nctTemplates = TEMPLATES.filter((t) => t.branding.logoStyle === "nct");
   const otherTemplates = TEMPLATES.filter((t) => t.branding.logoStyle !== "nct");
   return (
       <section className="mb-12">
+        <div className="flex flex-wrap gap-2 mb-6" role="group" aria-label="Template format">
+          {["All templates","Print","Text threads","Email threads"].map(k=><button key={k} type="button"
+            className="border rounded-md px-3 py-2 text-sm min-h-11 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            aria-pressed={kind===k} onClick={()=>pick(k)}>{k}</button>)}
+        </div>
+        {(kind==="All templates"||kind==="Print")&&<>
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Other worlds</h2>
         <div className="grid gap-4 sm:grid-cols-2 mb-8">
           {settingTemplates.map(t => <Link key={t.id} href={"/build/"+t.id} data-testid={"card-template-"+t.id}
@@ -206,18 +214,23 @@ export default function TemplatePicker() {
             <TemplateCard key={t.id} id={t.id} name={t.name} description={t.description} />
           ))}
         </div>
+        </>}
+        {(kind==="All templates"||kind==="Text threads")&&<>
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mt-8 mb-4 flex items-center gap-2" data-testid="heading-text-threads">
           <MessageSquare className="w-4 h-4" /> Text threads
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {TEXT_TEMPLATES.map((t) => <TextTemplateCard key={t.id} tpl={t} />)}
         </div>
+        </>}
+        {(kind==="All templates"||kind==="Email threads")&&<>
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mt-8 mb-4 flex items-center gap-2" data-testid="heading-email-threads">
           <Mail className="w-4 h-4" /> Email threads
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {EMAIL_TEMPLATES.map((t) => <EmailTemplateCard key={t.id} tpl={t} />)}
         </div>
+        </>}
       </section>
   );
 }

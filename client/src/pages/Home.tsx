@@ -5,6 +5,9 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Artifact } from "@shared/artifact";
 import type { Summary, LibraryPage } from "@shared/library";
 import TemplatePicker from "@/components/builder/TemplatePicker";
+import StudioShelf from "@/components/StudioShelf";
+import { bookmarks,mark } from "@/lib/bookmarks";
+import CampaignDesk from "@/components/CampaignDesk";
 import { latestDraftPath } from "@/lib/drafts";
 import { getGmKey, setGmKey, clearGmKey } from "@/lib/gmKey";
 import AppShell from "@/components/AppShell";
@@ -32,6 +35,7 @@ function builderPath(a: Summary): string {
 
 export default function Home() {
   const [resume] = useState(latestDraftPath);
+  const [saved,refresh]=useState(bookmarks);
   const { toast } = useToast();
 
   // GM key state — gates the private library. Seeded from guarded storage.
@@ -104,8 +108,15 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Templates */}
-      <TemplatePicker />
+      {!!saved.length&&<details className="mb-5">
+        <summary className="cursor-pointer">Player bookmarks on this device ({saved.length})</summary>
+        {saved.map(b=><div key={b.id} className="flex items-center justify-between gap-3 py-2">
+          <a className="underline truncate" href={"#/s/"+b.id}>{b.label}</a>
+          <Button size="sm" variant="ghost" onClick={()=>{mark(b.id);refresh(bookmarks())}}>Remove</Button>
+        </div>)}
+      </details>}
+      <StudioShelf />
+      {!hasKey && <TemplatePicker />}
 
       {/* Library */}
       <section id="library" tabIndex={-1} className="scroll-mt-20">
@@ -138,6 +149,7 @@ export default function Home() {
           )}
         </div>
 
+        {hasKey && <CampaignDesk key={gmKey} owner={gmKey}/>}
         {!hasKey ? (
           <div className="border border-card-border p-6 hud-panel hud-brackets bg-card/50">
             <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-primary mb-2" style={{ fontFamily: "'Share Tech Mono',monospace" }}>
@@ -202,7 +214,7 @@ export default function Home() {
                       >
                         {TYPE_BADGE[s.type]}
                       </span>
-                      <span className="truncate">{s.template.replace(/-/g," ")}{s.createdAt != null ? ` · ${new Date(s.createdAt).toLocaleDateString()}` : ""}</span>
+                      <span className="truncate">{s.template.startsWith("blank-")?"Custom":s.template.replace(/-/g," ")}{s.createdAt != null ? ` · ${new Date(s.createdAt).toLocaleDateString()}` : ""}</span>
                     </div>
                   </div>
                   <Button
@@ -216,15 +228,15 @@ export default function Home() {
                   </Button>
                 </div>
                 <div className="flex gap-2 mt-3">
-                  <Link href={`${builderPath(s)}?edit=${s.id}`}>
+                  {s.template!=="session-index" && <Link href={`${builderPath(s)}?edit=${s.id}`}>
                     <a className="flex-1"><Button size="sm" className="w-full" data-testid={`button-edit-${s.id}`}><Pencil className="w-3.5 h-3.5 mr-1" /> Edit</Button></a>
-                  </Link>
+                  </Link>}
                   <Link href={`/s/${s.id}`}>
                     <a className="flex-1"><Button size="sm" variant="outline" className="w-full" data-testid={`button-view-${s.id}`}><ExternalLink className="w-3.5 h-3.5 mr-1" /> Open</Button></a>
                   </Link>
-                  <Link href={`${builderPath(s)}?load=${s.id}`}>
+                  {s.template!=="session-index" && <Link href={`${builderPath(s)}?load=${s.id}`}>
                     <a><Button size="sm" variant="secondary" data-testid={`button-duplicate-${s.id}`} aria-label="Duplicate" title="Duplicate as a new copy"><CopyPlus className="w-3.5 h-3.5" /></Button></a>
-                  </Link>
+                  </Link>}
                 </div>
               </div>
             ))}
@@ -236,6 +248,7 @@ export default function Home() {
           <Button variant="outline" disabled={!data?.more} onClick={() => setPage(page+1)}>Next</Button>
         </nav>}
       </section>
+      {hasKey && <div className="mt-12"><TemplatePicker /></div>}
     </AppShell>
   );
 }
