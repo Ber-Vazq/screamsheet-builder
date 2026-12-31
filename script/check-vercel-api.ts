@@ -9,6 +9,7 @@ const { supabase } = await import("../api/_supabase.js");
 const { default: list } = await import("../api/screamsheets/index.js");
 const { default: one } = await import("../api/screamsheets/[id].js");
 const { default: sharePage } = await import("../api/share/[id].js");
+const { default: workspace } = await import("../api/studio.js");
 
 const branding = { outlet: "NCT", tagline: "NEWS", accent: "#f00", headerBg: "#fff", headerText: "#000", logoStyle: "nct" };
 const settings = { clock: "12:00 AM", categories: ["TECH"], activeCategory: "TECH", showNav: true, ticker: "", columns: 1 };
@@ -317,4 +318,49 @@ assert.deepEqual(mixed.body.map((x: any) => [x.id, x.version]), [["b", 1], ["c",
   rows[0].trashed_at=2;
   assert.equal((await call(one,url,"GET",undefined,"gm")).status,404);
 }
-console.log("Vercel API checks passed (legacy, threads, redactions, watch, sharing and holds)");
+{
+  // Transport coverage of the actual Vercel workspace handler. Its SQL
+  // implementation runs separately in the disposable PostgreSQL suite.
+  const key = "GM north % Δ";
+  let calls = 0;
+  (supabase as any).rpc = async (name: string, args: any) => {
+    calls++;
+    assert.equal(name, "studio_command");
+    assert.equal(args.p_owner, key);
+    switch (args.p_cmd.action) {
+      case "open": return { data: { stages: { example: 0 } } };
+      case "snapshot": return { data: legacy };
+      case "checkpoint": return { error: { code: "P0002" } };
+      case "stage": return { error: { code: "40001" } };
+      default: return { error: { code: "unavailable" } };
+    }
+  };
+  const command = (body: unknown) => call(workspace, {}, "POST", body, key);
+  assert.equal((await call(workspace, {}, "POST", { action: "open" })).status, 403);
+  assert.equal((await command({ action: "stage", mode: "queue" })).status, 400);
+  assert.equal(calls, 0);
+  const open = await command({ action: "open" });
+  assert.equal(open.body.stages.example, 0);
+  assert.match(open.headers["cache-control"], /no-store/);
+  const snap = await command({ action: "snapshot", id: "version1" });
+  assert.equal(snap.body.gmKeyScoped, true);
+  assert.equal(snap.body.id, legacy.id);
+  assert(!("owner_key" in snap.body));
+  assert.equal((await command({ action: "checkpoint", id: "gone", label: "Test" })).status, 404);
+  assert.equal((await command({ action: "stage", mode: "queue", id: "doc" })).status, 409);
+  assert.equal((await command({ action: "history", id: "doc" })).status, 503);
+
+  const held = await call(list, {}, "POST", { ...v1Body, ownerKey: key, held: true });
+  const url = { id: held.body.id };
+  assert.equal(held.status, 200);
+  assert.equal((await call(one, url)).status, 404);
+  assert.equal((await call(one, url, "GET", undefined, key)).status, 200);
+  const edit = { ...v1Body, title: "New edition", expectedAt: held.body.createdAt };
+  assert.equal((await call(one, url, "PUT", edit, key)).status, 200);
+  assert.equal((await call(one, url, "PUT", edit, key)).status, 409);
+  assert.equal((await call(one, url)).status, 404);
+  assert.equal((await call(one, url, "DELETE", undefined, key)).status, 200);
+  assert.equal((await call(one, url, "GET", undefined, key)).status, 404);
+  assert(row(url.id).trashed_at > 0);
+}
+console.log("Vercel API checks passed (legacy, threads, redactions, watch, sharing, holds, revisions and workspace RPC)");
