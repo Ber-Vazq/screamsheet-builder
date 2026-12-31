@@ -100,14 +100,14 @@ begin
    delete from public.studio_revisions where owner_key=p_owner and sheet_id=doc;
  when 'stage' then
    state:=case p_cmd->>'mode' when 'queue' then ts when 'public' then null else 0 end;
-   update public.screamsheets set embargo=state where owner_key=p_owner and id=doc and trashed_at is null and template!='session-index';
+   update public.screamsheets set embargo=state where owner_key=p_owner and id=doc and trashed_at is null and (template!='session-index' or p_cmd->>'mode'='public');
    if not found then raise no_data_found; end if;
    return jsonb_build_object('embargo',state);
  when 'release','cue' then
    -- Lock the archive and handout in one transaction. A failed archive write
    -- cannot make an unlisted handout public or lose a concurrent reveal.
    select * into strict board from public.screamsheets where id=p_cmd->>'board'
-      and owner_key=p_owner and template='session-index' and trashed_at is null for update;
+      and owner_key=p_owner and template='session-index' and trashed_at is null and embargo is null for update;
    select exists(select from jsonb_array_elements(board.blocks) b where b->>'type'='brief' and b->>'text'=doc) into listed;
    if doc is not null then
      select * into strict item from public.screamsheets where id=doc and owner_key=p_owner
@@ -119,7 +119,7 @@ begin
      if not listed then
        board.blocks:=board.blocks || jsonb_build_array(jsonb_build_object('type','brief','id',doc,
          'text',doc,'heading','Handout '||(jsonb_array_length(board.blocks)+1)::text,'releasedAt',ts,
-         'format',coalesce(item.artifact_type,'sheet')));
+         'format',coalesce(item.artifact_type,'sheet'),'group',coalesce(p_cmd->>'group','')));
      end if;
    elsif doc is not null and (not listed or item.embargo is not null) then raise no_data_found; end if;
    update public.screamsheets set blocks=board.blocks,settings=board.settings||jsonb_build_object('onStage',doc),updated_at=ts

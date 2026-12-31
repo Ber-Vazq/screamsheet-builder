@@ -120,7 +120,12 @@ export const studioCommand = z.discriminatedUnion("action", [
     id: key,
     mode: z.enum(["queue", "private", "public"]),
   }),
-  z.object({ action: z.literal("release"), id: key, board: key }),
+  z.object({
+    action: z.literal("release"),
+    id: key,
+    board: key,
+    group: label.optional(),
+  }),
   z.object({ action: z.literal("cue"), id: key.nullable(), board: key }),
 ]);
 export type StudioCommand = z.infer<typeof studioCommand>;

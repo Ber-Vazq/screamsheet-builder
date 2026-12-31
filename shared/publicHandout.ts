@@ -1,4 +1,7 @@
 import type { Artifact } from "./artifact.js";
+export function archiveSheet(a?:Artifact){
+  return a&&a.type==="sheet"&&a.template==="session-index"?a:null;
+}
 
 /** This projection runs before JSON, link previews, or player exports.
  * The editor reads the original only after matching a nonempty GM key. */

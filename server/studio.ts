@@ -82,19 +82,21 @@ function operate(owner:string,c:StudioCommand){
       return done;
     case "stage":{
       const embargo=c.mode==="queue"?now:c.mode==="private"?0:null;
-      if(!sql.prepare("UPDATE screamsheets SET embargo=? WHERE owner_key=? AND id=? AND trashed_at IS NULL AND template!='session-index'").run(embargo,owner,c.id).changes)missing();
+      if(!sql.prepare("UPDATE screamsheets SET embargo=? WHERE owner_key=? AND id=? AND trashed_at IS NULL AND (template!='session-index' OR ?='public')").run(embargo,owner,c.id,c.mode).changes)missing();
       return {embargo};
     }
     case "cue":
     case "release":{
-      const archive=deserializeStoredRecord(row(c.board));
+      const archiveRow=row(c.board);
+      if(archiveRow.embargo!=null)return missing();
+      const archive=deserializeStoredRecord(archiveRow);
       if(archive.type!=="sheet"||archive.template!=="session-index")return missing();
       const listed=archive.blocks.some(b=>b.type==="brief"&&b.text===c.id);
       if(c.action==="release"){
         const next=row(c.id);
         if(next.template==="session-index")return missing();
         sql.prepare("UPDATE screamsheets SET embargo=NULL WHERE id=? AND owner_key=?").run(c.id,owner);
-        if(!listed)archive.blocks.push({id:c.id,type:"brief",heading:"Handout "+(archive.blocks.length+1),text:c.id,releasedAt:now,format:String(next.artifact_type||"sheet")});
+        if(!listed)archive.blocks.push({id:c.id,type:"brief",heading:"Handout "+(archive.blocks.length+1),text:c.id,releasedAt:now,format:String(next.artifact_type||"sheet"),group:c.group||""});
       }else if(c.id && (!listed||row(c.id).embargo!=null))return missing();
       archive.settings.onStage=c.id;
       sql.prepare("UPDATE screamsheets SET blocks=?,settings=?,updated_at=? WHERE id=? AND owner_key=?").run(JSON.stringify(archive.blocks),JSON.stringify(archive.settings),now,c.board,owner);

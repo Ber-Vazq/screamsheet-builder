@@ -13,12 +13,16 @@ const Builder = lazy(() => import("@/pages/Builder"));
 import ViewSheet from "@/pages/ViewSheet";
 const TextBuilder = lazy(() => import("@/pages/TextBuilder"));
 const EmailBuilder = lazy(() => import("@/pages/EmailBuilder"));
+const Session=lazy(()=>import("@/pages/Session"));
+const Present=lazy(()=>import("@/pages/Present"));
 
 function AppRouter() {
   return (
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/new" component={NewHandout} />
+      <Route path="/session" component={Session} />
+      <Route path="/present/:id" component={Present} />
       <Route path="/build" component={Builder} />
       {/* Phase 8: text threads. Must come before /build/:template. */}
       <Route path="/build/text" component={TextBuilder} />

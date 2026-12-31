@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes handout-arrival {
+    from { opacity: .35; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .ss-arrival { animation: handout-arrival .22s ease-out; }
+}
+
 /* LIGHT MODE (unused — app is dark-first cyberpunk, but kept for shadcn consistency) */
 :root {
   --button-outline: rgba(0, 0, 0, 0.1);
