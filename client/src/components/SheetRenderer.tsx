@@ -85,7 +85,13 @@ function BlockView({ block, idx }: { block: Block; idx: number }) {
       return (
         <figure className="ss-figure" style={style}>
           {block.src ? (
-            <img src={block.src} alt={block.caption} crossOrigin="anonymous" />
+            <div style={{overflow:"hidden"}}>
+              <img src={block.src} alt={block.caption} crossOrigin="anonymous" style={{
+                filter:block.tone==="mono"?"grayscale(1)":block.tone==="sepia"?"sepia(1)":undefined,
+                transformOrigin:"50% "+(block.crop??50)+"%",
+                transform:block.zoom||block.rotate?"scale("+((block.zoom??100)/100)+") rotate("+(block.rotate??0)+"deg)":undefined
+              }} />
+            </div>
           ) : (
             <div style={{ width: "100%", height: 220, border: "3px dashed #111", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Share Tech Mono',monospace", color: "#888" }}>
               [ NO IMAGE ]

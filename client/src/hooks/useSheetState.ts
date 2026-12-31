@@ -1,4 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
+import { useEditHistory } from "./useEditHistory";
+import { nanoid } from "nanoid";
 import type { Block, Branding, SheetSettings } from "@shared/schema";
 import type { SheetArtifact } from "@shared/artifact";
 import { newBlock, sheetArtifactFromTemplate, type TemplateDef } from "@/lib/templates";
@@ -22,9 +24,10 @@ export function reorderById<T extends { id: string }>(items: T[], activeId: stri
  * No network calls here — see useSheetPersistence.
  */
 export function useSheetState(tpl: TemplateDef) {
-  const [sheet, setSheet] = useState<SheetArtifact>(() => sheetArtifactFromTemplate(tpl));
+  const [sheet, setSheet, history] = useEditHistory<SheetArtifact>(() => sheetArtifactFromTemplate(tpl));
   // Raw text of the comma-separated category input; committed to settings on blur.
   const [categoryRaw, setCategoryRaw] = useState(tpl.settings.categories.join(", "));
+  useEffect(()=>setCategoryRaw(sheet.settings.categories.join(", ")),[sheet.settings.categories]);
 
   const setTitle = useCallback((title: string) => setSheet((s) => ({ ...s, title })), []);
   const setBranding = useCallback((branding: Branding) => setSheet((s) => ({ ...s, branding })), []);
@@ -40,7 +43,15 @@ export function useSheetState(tpl: TemplateDef) {
       setBlocks((bs) => bs.map((b) => (b.id === id ? ({ ...b, ...patch } as Block) : b))),
     [setBlocks],
   );
-  const addBlock = useCallback((type: Block["type"]) => setBlocks((bs) => [...bs, newBlock(type, tpl)]), [setBlocks, tpl]);
+  const addBlock = useCallback((type: Block["type"], index?:number, clone?:Block) => {
+    const block = clone ? {...clone,id:nanoid(8)} : newBlock(type,tpl);
+    setBlocks(bs=>{
+      const next = bs.slice();
+      next.splice(index ?? bs.length,0,block);
+      return next;
+    });
+    return block.id;
+  },[setBlocks,tpl]);
   const removeBlock = useCallback((id: string) => setBlocks((bs) => bs.filter((b) => b.id !== id)), [setBlocks]);
   const moveBlock = useCallback(
     (id: string, dir: -1 | 1) =>
@@ -107,6 +118,7 @@ export function useSheetState(tpl: TemplateDef) {
 
   return {
     sheet,
+    history,
     categoryRaw,
     setCategoryRaw,
     commitCategories,

@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
+import { useEditHistory } from "./useEditHistory";
 import type { TextMessage, TextParticipant, TextThreadArtifact } from "@shared/artifact";
 import { MAX_MESSAGES, MAX_PARTICIPANTS, defaultParticipantColor } from "@shared/threadCodec";
 import { newId, textThreadFromTemplate, type TextTemplateDef } from "@/lib/textTemplates";
@@ -9,7 +10,7 @@ import { reorderById } from "@/hooks/useSheetState";
  * Mirrors useSheetState: one artifact object, small focused setters.
  */
 export function useTextThreadState(tpl: TextTemplateDef) {
-  const [thread, setThread] = useState<TextThreadArtifact>(() => textThreadFromTemplate(tpl));
+  const [thread, setThread, history] = useEditHistory<TextThreadArtifact>(() => textThreadFromTemplate(tpl));
 
   const patch = useCallback((p: Partial<TextThreadArtifact>) => setThread((t) => ({ ...t, ...p })), []);
   const setMessages = useCallback(
@@ -116,6 +117,7 @@ export function useTextThreadState(tpl: TextTemplateDef) {
 
   return {
     thread,
+    history,
     patch,
     addParticipant,
     updateParticipant,

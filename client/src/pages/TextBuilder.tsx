@@ -8,6 +8,7 @@ import { useSheetExport } from "@/hooks/useSheetExport";
 import { textThreadContentHash } from "@/lib/sheetSnapshot";
 import type { TextThreadArtifact } from "@shared/artifact";
 import BuilderToolbar from "@/components/builder/BuilderToolbar";
+import EditTools from "@/components/builder/EditTools";
 import { EditingBanner, ShareLinkPanel, SaveStatusBar, DraftRestoreBanner } from "@/components/builder/SaveStatus";
 import TextThreadEditor from "@/components/text/TextThreadEditor";
 import TextThreadRenderer, { PHONE_WIDTH } from "@/components/text/TextThreadRenderer";
@@ -75,6 +76,10 @@ export default function TextBuilder() {
     >
       <ConfirmFlash flash={flash} />
       <div className="space-y-3 mb-4" data-testid="text-builder">
+        <EditTools item={thread} history={state.history} pages={()=>{if(!exporter.exporting)exporter.doExport("pages")}}
+          preview={()=>{setTab("preview");requestAnimationFrame(()=>document.querySelector('[data-testid="pane-preview"]')?.scrollIntoView({block:"center"}))}}
+          save={()=>{if(!persistence.isSaving)persistence.save(persistence.editingId?"update":"create")}}
+        />
         <SaveStatusBar
           status={persistence.status}
           autosaveEnabled={persistence.autosaveEnabled}

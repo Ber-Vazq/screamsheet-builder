@@ -50,6 +50,7 @@ def exercise(browser):
     page.get_by_text("Try a sample", exact=True).wait_for()
     fits(page)
     page.get_by_text("Start blank", exact=True).click()
+    page.get_by_test_id("create-blank").click()
     page.get_by_test_id("input-title").wait_for()
     assert page.locator('[data-testid^="input-headline-"]').count() == 0
     fits(page)

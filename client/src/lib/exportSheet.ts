@@ -94,7 +94,7 @@ export async function exportPng(node: HTMLElement, title: string) {
   a.click();
 }
 
-export async function exportPdf(node: HTMLElement, title: string) {
+export async function exportPdf(node: HTMLElement, title: string, paginate=false) {
   const { jsPDF } = await import("jspdf");
   const dataUrl = await renderPng(node);
   const img = new Image();
@@ -107,6 +107,35 @@ export async function exportPdf(node: HTMLElement, title: string) {
   // preview shows exactly this layout.
   const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "portrait" });
   const { x, y, w, h } = fitToLetter(img.width, img.height);
-  pdf.addImage(dataUrl, "PNG", x, y, w, h);
+  if (paginate && w<612) {
+    // Tile the actual render without reflowing columns. Look for quiet rows
+    // near a break to avoid bisecting letters on long handouts.
+    const canvas=document.createElement("canvas");
+    canvas.width=img.width;
+    const limit=Math.floor(img.width*792/612);
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    if(!ctx)throw Error("Unable to prepare print pages.");
+    for(let top=0;top<img.height;){
+      let rows=Math.min(limit,img.height-top);
+      canvas.height=rows;
+      ctx.drawImage(img,0,-top);
+      if(top+rows<img.height){
+        const band=Math.floor(rows*.12);
+        const pixels=ctx.getImageData(0,rows-band,img.width,band).data;
+        let best=Infinity;
+        for(let j=band-1;j>=0;j--){
+          let score=0;
+          for(let i=j*img.width*4+4;i<(j+1)*img.width*4;i+=8)
+            score+=Math.abs(pixels[i]-pixels[i-4])+Math.abs(pixels[i+1]-pixels[i-3])+Math.abs(pixels[i+2]-pixels[i-2]);
+          if(score<best){best=score;rows=limit-band+j+1}
+          if(!score)break;
+        }
+        canvas.height=rows;ctx.drawImage(img,0,-top);
+      }
+      if(top)pdf.addPage();
+      pdf.addImage(canvas.toDataURL(),"PNG",0,0,612,rows*612/img.width);
+      top+=rows;
+    }
+  }else pdf.addImage(dataUrl, "PNG", x, y, w, h);
   pdf.save(`${slug(title)}.pdf`);
 }

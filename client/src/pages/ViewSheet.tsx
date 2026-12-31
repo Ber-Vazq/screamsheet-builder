@@ -7,6 +7,7 @@ import TextThreadRenderer, { PHONE_WIDTH } from "@/components/text/TextThreadRen
 import EmailThreadRenderer, { EMAIL_WIDTH } from "@/components/email/EmailThreadRenderer";
 import { Button } from "@/components/ui/button";
 import HandoutReader from "@/components/HandoutReader";
+import { bookmarks,mark } from "@/lib/bookmarks";
 import { BrandMark } from "@/components/AppShell";
 import { Download, FileText, ArrowLeft, RotateCw } from "lucide-react";
 import { classifyLoadError, type LoadErrorKind } from "@/lib/loadError";
@@ -29,6 +30,12 @@ export default function ViewSheet() {
   const id = params.id!;
   const ref = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
+  const [large,resize]=useState(()=>{try{return localStorage.getItem("large-reader")==="yes"}catch{return false}});
+  const [zoom,enlarge]=useState("");
+  const modal=useRef<HTMLDialogElement>(null);
+  const [saved,refresh]=useState(bookmarks);
+  const marked=saved.some(b=>b.id===id);
+  const [playing,play]=useState<number|null>(null);
   const { flash, show } = useConfirmFlash();
 
   // Responsive scaling: the exported sheet is a fixed 816px-wide "page".
@@ -42,6 +49,8 @@ export default function ViewSheet() {
 
   const { data, isLoading, error, refetch, isFetching } = useQuery<Artifact>({
     queryKey: ["/api/screamsheets", id],
+    refetchInterval:q=>q.state.data?.template==="session-index"?8000:false,
+    refetchOnMount:"always",
   });
 
   // Phase 7: loading / not found / unreadable / offline are separate states.
@@ -56,6 +65,20 @@ export default function ViewSheet() {
   const sheet = artifact?.type === "sheet" ? artifact : null;
   const thread = artifact?.type === "textThread" ? artifact : null;
   const email = artifact?.type === "emailThread" ? artifact : null;
+  const archive=sheet?.template==="session-index";
+  const conversation=thread||email;
+  useEffect(()=>{play(null)},[id,reading]);
+  useEffect(()=>{
+    if(!conversation||playing===null)return;
+    const timer=setTimeout(()=>play(playing+1>=conversation.messages.length?null:playing+1),1500);
+    return ()=>clearTimeout(timer);
+  },[conversation,playing]);
+  const bookmarkButton=<Button className="min-h-11" variant="outline" aria-pressed={marked} onClick={()=>{
+    const label=marked?undefined:prompt("Bookmark name on this device",archive?"Session archive":sheet?.branding.outlet||email?.subject||thread?.headerTitle||"Handout")?.trim();
+    if(!marked&&!label)return;
+    if(!mark(id,label))show("Device storage unavailable","Use a browser bookmark instead.");
+    refresh(bookmarks());
+  }}>{marked?"Remove bookmark":"Bookmark"}</Button>;
 
   useEffect(() => {
     if (sheet) document.title = `${sheet.branding.outlet || "Screamsheet"} // Screamsheet`;
@@ -88,7 +111,7 @@ export default function ViewSheet() {
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto max-w-5xl px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
           <div className="min-w-0 overflow-hidden"><BrandMark /></div>
-          {artifact && (
+          {artifact && !archive && (
             <div className="flex items-center gap-2 shrink-0">
               <Button aria-label="Download PNG" size="sm" variant="outline" disabled={exporting} onClick={() => doExport("png")} data-testid="button-view-png">
                 <Download className="w-4 h-4 sm:mr-1" /> <span className="hidden sm:inline">PNG</span>
@@ -109,14 +132,36 @@ export default function ViewSheet() {
       >
         {view.kind === "loading" && <LoadingState />}
         {view.kind === "error" && <ErrorState reason={view.reason} retrying={isFetching} onRetry={() => refetch()} />}
-        {artifact && <div role="group" aria-label="Reading mode" className="flex justify-center gap-2 mb-4">
+        {archive && <section className="mx-auto max-w-xl space-y-4">
+          <h1 className="text-2xl font-bold">Session archive</h1>
+          {bookmarkButton}
+          <p aria-live="polite">{sheet.blocks.length?sheet.blocks.length+" revealed":"Waiting for the first reveal"}. Updates automatically.</p>
+          {sheet.blocks.map(b=>b.type==="brief" && /^[\w-]+$/.test(b.text) &&
+            <a key={b.id} className="block p-4 border rounded-md text-primary underline" href={"#/s/"+b.text}>{b.heading}</a>)}
+        </section>}
+        {artifact && !archive && <div role="group" aria-label="Reading mode" className="flex flex-wrap justify-center gap-2 mb-4">
           {[true,false].map(read => <Button key={String(read)} className="min-h-11" aria-pressed={reading === read}
             variant={reading === read ? "default" : "outline"} onClick={() => setChoice({id,read})}>{read ? "Read" : "Original"}</Button>)}
+          {reading&&<Button variant="outline" className="min-h-11" aria-pressed={large} onClick={()=>{
+            resize(!large);try{localStorage.setItem("large-reader",large?"no":"yes")}catch{}
+          }}>{large?"Standard text":"Larger text"}</Button>}
+          {document.fullscreenEnabled&&<Button className="min-h-11" variant="outline" onClick={()=>{
+            (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});
+          }}>Toggle fullscreen</Button>}
+          {bookmarkButton}
+          {reading&&conversation&&conversation.messages.length>1&&
+            <Button className="min-h-11" variant="outline" onClick={()=>play(playing===null?1:null)}>{playing===null?"Replay messages":"Skip replay"}</Button>}
           {exporting && <span role="status" className="self-center">Exporting…</span>}
         </div>}
-        {artifact && reading && <HandoutReader item={artifact} />}
+        <dialog ref={modal} className="m-auto bg-card text-foreground p-3 backdrop:bg-black/80" onClose={()=>enlarge("")}>
+          <Button onClick={()=>modal.current?.close()}>Close image</Button>
+          {zoom&&<img className="max-h-[80vh] max-w-full" alt="Expanded handout" src={zoom}/>}
+        </dialog>
+        {artifact && reading && !archive && <div className={large?"[&_*]:!text-[1.4rem] [&_*]:!leading-relaxed":""}>
+          <HandoutReader item={artifact} count={playing??undefined} expand={src=>{enlarge(src);modal.current?.showModal()}}/>
+        </div>}
         <div aria-hidden={reading} className={reading ? "absolute inset-x-3 top-0 sm:inset-x-4 pointer-events-none overflow-hidden h-0" : "overflow-hidden"}>
-        {sheet && (
+        {sheet && !archive && (
           <SheetFit
             width={SHEET_WIDTH}
             fitRef={fitRef}
