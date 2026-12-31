@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { setGmKey } from "@/lib/gmKey";
+import ShareCode from "@/components/ShareCode";
 import { Save, Link2, Copy, Check, AlertTriangle, Loader2, CircleDot, History, X } from "lucide-react";
 import type { SaveStatusState } from "@/hooks/useSheetPersistence";
 import type { Draft, DraftWriteResult } from "@/lib/drafts";
@@ -171,6 +172,7 @@ export function ShareLinkPanel({ shareUrl, onCopy }: { shareUrl: string | null; 
                 <Button aria-label="Copy player link" size="icon" variant="outline" onClick={onCopy} data-testid="button-copy"><Copy className="w-4 h-4" /></Button>
               </div>
               <a href={shareUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline mt-2 inline-block">Open the player view →</a>
+              <ShareCode url={shareUrl}/>
             </div>
   );
 }

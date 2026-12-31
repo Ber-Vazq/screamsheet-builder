@@ -1,4 +1,5 @@
 import type React from "react";
+import { useState } from "react";
 import type { Block } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import BlockEditorRow from "./BlockEditorRow";
@@ -30,11 +31,13 @@ const BLOCK_TYPES: { type: Block["type"]; label: string; icon: LucideIcon }[] = 
 
 /** The ordered list of block editors plus the "Add block" palette. */
 export default function BlockListEditor({
-  blocks, onUpdate, onAdd, onRemove, onMove, onReorder, onImage,
+  blocks, onUpdate, onAdd, onRemove, onMove, onReorder, onImage, selected, onSelect,
 }: {
   blocks: Block[];
   onUpdate: (id: string, patch: Partial<Block>) => void;
-  onAdd: (type: Block["type"]) => void;
+  onAdd: (type: Block["type"], index?:number, clone?:Block) => string;
+  selected:string;
+  onSelect:(id:string)=>void;
   onRemove: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
   onReorder: (activeId: string, overId: string) => void;
@@ -42,6 +45,7 @@ export default function BlockListEditor({
 }) {
   // Phase 7: drag by the grip handle (mouse, touch, or keyboard: focus the grip,
   // Space to pick up, arrows to move, Space to drop). Up/down buttons stay.
+  const [folded,fold] = useState<string[]>([]);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }),
@@ -54,7 +58,7 @@ export default function BlockListEditor({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-xs uppercase tracking-widest text-primary font-semibold">Content blocks</h2>
-              <span className="text-xs text-muted-foreground">{blocks.length} block{blocks.length === 1 ? "" : "s"}</span>
+              <Button variant="ghost" size="sm" onClick={()=>{onSelect("");fold(folded.length?[]:blocks.map(b=>b.id));}}>{folded.length?"Expand all":"Collapse all"} ({blocks.length})</Button>
             </div>
 
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}
@@ -74,6 +78,25 @@ export default function BlockListEditor({
                       {(handle) => (
                         <BlockEditorRow
                           block={b} index={i} total={blocks.length}
+                          collapsed={folded.includes(b.id) && selected!==b.id}
+                          toggle={()=>{
+                            const open = !folded.includes(b.id) || selected===b.id;
+                            onSelect("");
+                            fold(ids=>open?[...ids.filter(id=>id!==b.id),b.id]:ids.filter(id=>id!==b.id));
+                          }}
+                          actions={<div className="flex flex-wrap gap-3 pt-2 text-sm text-primary">
+                            <button type="button" onClick={()=>onSelect(onAdd(b.type,i+1,b))}>Duplicate</button>
+                            <select className="bg-card max-w-full" aria-label={"Insert near block "+(i+1)} value="" onChange={e=>{
+                              if (!e.target.value) return;
+                              const [side,type] = e.target.value.split(":");
+                              onSelect(onAdd(type as Block["type"],i+(side==="after"?1:0)));
+                            }}>
+                              <option value="">Insert…</option>
+                              {["before","after"].map(side=><optgroup label={side==="before"?"Insert above":"Insert below"} key={side}>
+                                {BLOCK_TYPES.map(t=><option key={t.type} value={side+":"+t.type}>{t.label}</option>)}
+                              </optgroup>)}
+                            </select>
+                          </div>}
                           dragHandle={handle}
                           onChange={(patch) => onUpdate(b.id, patch)}
                           onRemove={() => onRemove(b.id)}
@@ -91,7 +114,7 @@ export default function BlockListEditor({
               <div className="text-xs uppercase tracking-widest text-muted-foreground mb-2 flex items-center gap-1"><Plus className="w-3 h-3" /> Add block</div>
               <div className="flex flex-wrap gap-2">
                 {BLOCK_TYPES.map((bt) => (
-                  <Button key={bt.type} size="sm" variant="secondary" onClick={() => onAdd(bt.type)} data-testid={`button-add-${bt.type}`}>
+                  <Button key={bt.type} size="sm" variant="secondary" onClick={() => onSelect(onAdd(bt.type))} data-testid={`button-add-${bt.type}`}>
                     <bt.icon className="w-3.5 h-3.5 mr-1" /> {bt.label}
                   </Button>
                 ))}

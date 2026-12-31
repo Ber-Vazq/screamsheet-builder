@@ -6,6 +6,7 @@ import { useSheetState } from "@/hooks/useSheetState";
 import { useSheetPersistence, readSourceParams } from "@/hooks/useSheetPersistence";
 import { useSheetExport } from "@/hooks/useSheetExport";
 import BuilderToolbar from "@/components/builder/BuilderToolbar";
+import EditTools from "@/components/builder/EditTools";
 import SheetFormPanel from "@/components/builder/SheetFormPanel";
 import BlockListEditor from "@/components/builder/BlockListEditor";
 import PreviewPane from "@/components/builder/PreviewPane";
@@ -39,6 +40,19 @@ export default function Builder() {
   });
   const exporter = useSheetExport(sheet.title, (kind) => show(kind === "png" ? "PNG exported" : "PDF exported", "Check your downloads"));
   const [tab, setTab] = useState<MobileTab>("edit");
+  const [selected,select] = useState("");
+  const focusBlock = (id:string) => {
+    select(id);
+    if (!id) return;
+    setTab("edit");
+    requestAnimationFrame(()=>{
+      const row = document.querySelector<HTMLElement>('[data-block-id="'+CSS.escape(id)+'"]');
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        row?.animate([{outline:"2px solid currentColor"},{outline:"2px solid transparent"}],{duration:1000});
+      row?.scrollIntoView({block:"center"});
+      row?.querySelector<HTMLElement>("input,textarea,button[aria-expanded] + input")?.focus({preventScroll:true});
+    });
+  };
 
   const tabBtn = (t: MobileTab, label: string, Icon: typeof Pencil) => (
     <button
@@ -70,6 +84,11 @@ export default function Builder() {
       <ConfirmFlash flash={flash} />
       {tpl.unavailable && <p role="status" className="mb-4">Preset unavailable. Saved content keeps its layout; new blocks use neutral defaults.</p>}
       <div className="space-y-3 mb-4">
+        <EditTools item={sheet} history={state.history} pages={()=>{if(!exporter.exporting)exporter.doExport("pages")}}
+          preview={()=>{setTab("preview");requestAnimationFrame(()=>document.querySelector('[data-testid="pane-preview"]')?.scrollIntoView({block:"center"}))}}
+          save={()=>{if(!persistence.isSaving)persistence.save(persistence.editingId?"update":"create")}}
+          duplicate={selected?()=>{const i=sheet.blocks.findIndex(b=>b.id===selected);if(i>=0)focusBlock(state.addBlock(sheet.blocks[i].type,i+1,sheet.blocks[i]));}:undefined}
+        />
         <SaveStatusBar
           status={persistence.status}
           autosaveEnabled={persistence.autosaveEnabled}
@@ -104,6 +123,7 @@ export default function Builder() {
             isCustom={sheet.branding.logoStyle === "text" || sheet.branding.logoStyle === "custom-image"}
           />
           <BlockListEditor
+            selected={selected} onSelect={focusBlock}
             blocks={sheet.blocks}
             onUpdate={state.updateBlock}
             onAdd={state.addBlock}
@@ -116,7 +136,13 @@ export default function Builder() {
         </div>
         <div
           data-testid="pane-preview"
-          className={tab === "preview" ? "" : "max-lg:fixed max-lg:top-0 max-lg:-left-[10000px] max-lg:w-[390px] max-lg:pointer-events-none"}
+          onClick={e=>{
+            const el = (e.target as Element).closest(".ss-body > *");
+            if (!el?.parentElement) return;
+            const b=sheet.blocks[Array.from(el.parentElement.children).indexOf(el)];
+            if (b) focusBlock(b.id);
+          }}
+          className={"[&_.ss-body>*]:cursor-pointer "+(tab === "preview" ? "" : "max-lg:fixed max-lg:top-0 max-lg:-left-[10000px] max-lg:w-[390px] max-lg:pointer-events-none")}
         >
           <PreviewPane sheet={sheet} sheetRef={exporter.sheetRef} />
           <ParodyDisclaimer compact className="mt-3" />

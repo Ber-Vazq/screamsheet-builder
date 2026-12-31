@@ -10,7 +10,7 @@ import type { DragHandleProps } from "./BlockListEditor";
 
 /** Editor for ONE content block. Pure UI: all changes go out through callbacks. */
 export default function BlockEditorRow({
-  block, index, total, dragHandle, onChange, onRemove, onMove, onImage,
+  block, index, total, dragHandle, onChange, onRemove, onMove, onImage, collapsed, toggle, actions,
 }: {
   block: Block; index: number; total: number;
   dragHandle?: DragHandleProps;
@@ -18,6 +18,9 @@ export default function BlockEditorRow({
   onRemove: () => void;
   onMove: (d: -1 | 1) => void;
   onImage: (f: File) => void;
+  collapsed:boolean;
+  toggle:()=>void;
+  actions:React.ReactNode;
 }) {
   const [candidate, setCandidate] = useState<{src:string; optimized:string} | null>(null);
   const [note, setNote] = useState("");
@@ -61,7 +64,9 @@ export default function BlockEditorRow({
               <GripVertical className="w-4 h-4" />
             </button>
           )}
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{labelMap[block.type]}</span>
+          <button type="button" className="text-sm font-semibold truncate text-left" aria-expanded={!collapsed} onClick={toggle}>
+            {labelMap[block.type]} {collapsed ? "· Expand" : "· Fold"}
+          </button>
         </div>
         <div className="flex items-center gap-0.5">
           <Button size="icon" variant="ghost" className="h-7 w-7" disabled={index === 0} onClick={() => onMove(-1)} aria-label="Move up" data-testid={`button-up-${block.id}`}><ChevronUp className="w-4 h-4" /></Button>
@@ -70,6 +75,8 @@ export default function BlockEditorRow({
         </div>
       </div>
 
+      {collapsed && <p className="truncate text-muted-foreground text-sm">{"text" in block?block.text:"author" in block?block.author:"caption" in block?block.caption:labelMap[block.type]}</p>}
+      <div hidden={collapsed}>
       {block.type === "headline" && (
         <div className="space-y-2">
           <Input value={block.text} onChange={(e) => onChange({ text: e.target.value })} data-testid={`input-headline-${block.id}`} />
@@ -106,6 +113,19 @@ export default function BlockEditorRow({
             </> : <Button type="button" size="sm" variant="outline" onClick={() => optimize(block.src)}>Preview smaller image</Button>}
             <p role="status" className="text-xs">{note}</p>
           </div>}
+          {block.src&&<details>
+            <summary className="text-sm cursor-pointer">Frame and filter</summary>
+            {(["zoom","crop","rotate"] as const).map(k=><label className="block text-sm mt-2" key={k}>
+              {{zoom:"Zoom",crop:"Vertical focus when zoomed",rotate:"Rotation"}[k]}
+              <input type="range" className="block w-full" min={k==="zoom"?100:k==="rotate"?-180:0} max={k==="zoom"?300:k==="rotate"?180:100}
+                value={block[k]??(k==="zoom"?100:k==="rotate"?0:50)} onChange={e=>onChange({[k]:Number(e.target.value)})}/>
+            </label>)}
+            <select aria-label="Image tone" className="bg-card border p-2" value={block.tone||"color"} onChange={e=>onChange({tone:e.target.value})}>
+              <option value="color">Original color</option><option value="mono">Monochrome</option><option value="sepia">Sepia</option>
+            </select>
+            <Button variant="ghost" onClick={()=>onChange({crop:undefined,zoom:undefined,rotate:undefined,tone:undefined})}>Reset frame</Button>
+            <p className="text-xs">Applies to Original and exports. Readers can still see the full image.</p>
+          </details>}
           <Input value={block.caption}
             onChange={(e) => onChange({ caption: e.target.value })}
             placeholder="Caption" data-testid={`input-caption-${block.id}`} />
@@ -246,6 +266,8 @@ export default function BlockEditorRow({
         </div>
       )}
 
+      </div>
+      {actions}
     </div>
   );
 }

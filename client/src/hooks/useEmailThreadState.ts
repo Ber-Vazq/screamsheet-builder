@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
+import { useEditHistory } from "./useEditHistory";
 import type { EmailMessage, EmailThreadArtifact } from "@shared/artifact";
 import { MAX_MESSAGES } from "@shared/threadCodec";
 import { emailThreadFromTemplate, newEmailId, quoteOf, replySubject, type EmailTemplateDef } from "@/lib/emailTemplates";
@@ -9,7 +10,7 @@ import { reorderById } from "@/hooks/useSheetState";
  * Mirrors useTextThreadState: one artifact object, small focused setters.
  */
 export function useEmailThreadState(tpl: EmailTemplateDef) {
-  const [thread, setThread] = useState<EmailThreadArtifact>(() => emailThreadFromTemplate(tpl));
+  const [thread, setThread, history] = useEditHistory<EmailThreadArtifact>(() => emailThreadFromTemplate(tpl));
 
   const patch = useCallback((p: Partial<EmailThreadArtifact>) => setThread((t) => ({ ...t, ...p })), []);
   const setMessages = useCallback(
@@ -100,6 +101,7 @@ export function useEmailThreadState(tpl: EmailTemplateDef) {
 
   return {
     thread,
+    history,
     patch,
     addMessage,
     updateMessage,
