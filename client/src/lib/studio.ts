@@ -131,8 +131,10 @@ const sheet = z.object({
       .max(40)
       .optional(),
     repeatHeader: z.boolean().optional(),
+    footer:str.optional(),
     numberPages: z.boolean().optional(),
     effect: str.optional(),
+    effectText:str.optional(),
     intensity: z.number().optional(),
   }),
   blocks: z.array(block).max(500),
@@ -195,6 +197,7 @@ export function parseBackup(value: unknown): Artifact {
 
 // Resolve only visible prose, never routing IDs, URLs, colours or addresses.
 const prose = new Set([
+  "footer","effectText",
   "title",
   "text",
   "heading",

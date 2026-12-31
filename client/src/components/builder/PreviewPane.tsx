@@ -23,8 +23,11 @@ export type PreviewMode = "screen" | "print";
 export default function PreviewPane({
   sheet,
   sheetRef,
+  guides,selected,
 }: {
   sheet: SheetArtifact;
+  guides?:boolean;
+  selected?:string;
   sheetRef: RefObject<HTMLDivElement>;
 }) {
   const previewBoxRef = useRef<HTMLDivElement>(null);
@@ -61,14 +64,15 @@ export default function PreviewPane({
   const screenScale = Math.min(avail / SHEET_WIDTH, MAX_SCALE);
 
   // --- print mode ---
-  const fit = fitToLetter(SHEET_WIDTH, sheetPx || SHEET_WIDTH);
+  const explicit=!!sheet.settings.pages?.length;
+  const fit = fitToLetter(SHEET_WIDTH, explicit?1056:sheetPx || SHEET_WIDTH);
   const pagePx = Math.min(avail, MAX_PAGE_PX);
   const ptToPx = pagePx / LETTER.width;
   const printScale = (fit.w * ptToPx) / SHEET_WIDTH;
 
   const scale = mode === "print" ? printScale : screenScale;
   const outerW = mode === "print" ? pagePx : SHEET_WIDTH * screenScale;
-  const outerH = mode === "print" ? LETTER.height * ptToPx : sheetPx * screenScale || undefined;
+  const outerH = mode === "print"&&!explicit ? LETTER.height * ptToPx : sheetPx * scale || undefined;
   const offsetX = mode === "print" ? fit.x * ptToPx : 0;
   const pct = Math.round(fit.widthFraction * 100);
 
@@ -108,19 +112,19 @@ export default function PreviewPane({
         >
           <div
             data-testid={mode === "print" ? "print-page" : undefined}
-            className={mode === "print" ? "bg-white shadow-[0_6px_24px_rgba(0,0,0,0.45)] relative overflow-hidden" : undefined}
+            className={mode === "print" ? "relative overflow-hidden "+(explicit?"":"bg-white shadow-[0_6px_24px_rgba(0,0,0,0.45)]") : undefined}
             style={{ width: outerW, height: outerH, flexShrink: 0 }}
           >
             <div style={{ position: mode === "print" ? "absolute" : undefined, left: offsetX, top: 0 }}>
               <div ref={previewInnerRef} style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: SHEET_WIDTH }}>
-                <SheetRenderer ref={sheetRef} branding={sheet.branding} settings={sheet.settings} blocks={sheet.blocks} />
+                <SheetRenderer ref={sheetRef} branding={sheet.branding} settings={sheet.settings} blocks={sheet.blocks} selected={selected} guides={guides} print={mode==="print"}/>
               </div>
             </div>
           </div>
         </div>
         {mode === "print" && (
           <p className="text-[11px] text-muted-foreground mt-2" data-testid="print-note" data-shrunk={fit.shrunk}>
-            {fit.shrunk
+            {explicit?"Each page fits one Letter sheet. Full-width PDF can split tall pages. Guides and selection marks are not exported.":fit.shrunk
               ? `Taller than one page: the PDF shrinks it to ${pct}% width so it fits on a single Letter page. Trim content to print larger.`
               : "Fits on one Letter page at full width. The PDF matches this page; PNG exports are the sheet alone."}
           </p>

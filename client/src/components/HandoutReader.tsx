@@ -1,5 +1,6 @@
 import type { Artifact } from "@shared/artifact";
 import type { Block, TwoColumnSlot } from "@shared/schema";
+import { sections } from "@shared/documentPages";
 
 type Expand=(src:string)=>void;
 function Slot({ value,expand }: { value: TwoColumnSlot;expand:Expand }) {
@@ -32,7 +33,11 @@ export default function HandoutReader({ item,expand,count }: { item: Artifact;ex
       <h1 className="font-bold text-primary">{item.branding.outlet}</h1>
       <p>{[item.branding.tagline,item.settings.clock,item.settings.showNav && item.settings.activeCategory].filter(Boolean).join(" · ")}</p>
       {item.settings.ticker && <p>{item.settings.ticker}</p>}
-      {item.blocks.map(b => <Section expand={expand} block={b} key={b.id} />)}
+      {sections(item).map(({page,blocks},i)=><section key={page.id} className="space-y-5">
+        {!!item.settings.pages&&<h2 className="text-base font-medium border-b pb-2">Page {i+1}</h2>}
+        {blocks.map(b => <Section expand={expand} block={b} key={b.id} />)}
+        {item.settings.footer&&<p className="text-base text-muted-foreground">{item.settings.footer}</p>}
+      </section>)}
     </> : item.type === "textThread" ? <>
       <h1 className="font-bold">{item.headerTitle}</h1><p>{item.headerSubtitle}</p>
       {item.messages.slice(0,count).map(m => <section key={m.id}>

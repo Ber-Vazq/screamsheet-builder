@@ -41,8 +41,10 @@ export type Branding = {
 export type SheetSettings = {
   pages?: {id:string;columns:1|2|3;margin:number}[];
   repeatHeader?:boolean;
+  footer?:string;
   numberPages?:boolean;
   effect?:string;
+  effectText?:string;
   intensity?:number;
   onStage?:string|null;
   hideStatus?: boolean;

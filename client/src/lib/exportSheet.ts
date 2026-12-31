@@ -71,7 +71,8 @@ async function renderPng(node: HTMLElement): Promise<string> {
   const [fontEmbedCSS] = await Promise.all([getFontEmbedCss(), loadAllFonts()]);
   const opts = {
     pixelRatio: 2, // crisp print output
-    cacheBust: true,
+    cacheBust: navigator.onLine,
+    filter:(node:HTMLElement)=>!node.hasAttribute?.("data-editor-guide"),
     backgroundColor: "#ffffff",
     width: node.offsetWidth,
     height: node.offsetHeight,
@@ -82,8 +83,11 @@ async function renderPng(node: HTMLElement): Promise<string> {
   };
   // Safari decodes fonts/images inside the SVG lazily, so its first draw can
   // miss them. A throwaway warm-up render fixes that.
-  if (isWebKit) await toPng(node, opts);
-  return toPng(node, opts);
+  node.setAttribute("data-capturing","true");
+  try{
+    if (isWebKit) await toPng(node, opts);
+    return await toPng(node, opts);
+  }finally{node.removeAttribute("data-capturing")}
 }
 
 export async function exportPng(node: HTMLElement, title: string) {
@@ -96,6 +100,15 @@ export async function exportPng(node: HTMLElement, title: string) {
 
 export async function exportPdf(node: HTMLElement, title: string, paginate=false) {
   const { jsPDF } = await import("jspdf");
+  const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "portrait" });
+  const pages=node.hasAttribute("data-document")?Array.from(node.querySelectorAll<HTMLElement>("[data-print-page]")):[node];
+  for(let i=0;i<pages.length;i++){
+    if(i)pdf.addPage();
+    await printPage(pages[i],paginate,pdf);
+  }
+  pdf.save(`${slug(title)}.pdf`);
+}
+async function printPage(node:HTMLElement,paginate:boolean,pdf:import("jspdf").jsPDF){
   const dataUrl = await renderPng(node);
   const img = new Image();
   await new Promise((resolve, reject) => {
@@ -105,7 +118,6 @@ export async function exportPdf(node: HTMLElement, title: string, paginate=false
   });
   // US Letter portrait. Placement comes from shared/pdfLayout so the print
   // preview shows exactly this layout.
-  const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "portrait" });
   const { x, y, w, h } = fitToLetter(img.width, img.height);
   if (paginate && w<612) {
     // Tile the actual render without reflowing columns. Look for quiet rows
@@ -137,5 +149,4 @@ export async function exportPdf(node: HTMLElement, title: string, paginate=false
       top+=rows;
     }
   }else pdf.addImage(dataUrl, "PNG", x, y, w, h);
-  pdf.save(`${slug(title)}.pdf`);
 }

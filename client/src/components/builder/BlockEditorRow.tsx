@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, ChevronUp, ChevronDown, GripVertical } from "lucide-react";
 import type { DragHandleProps } from "./BlockListEditor";
+import ImageTools from "./ImageTools";
 
 /** Editor for ONE content block. Pure UI: all changes go out through callbacks. */
 export default function BlockEditorRow({
@@ -113,19 +114,7 @@ export default function BlockEditorRow({
             </> : <Button type="button" size="sm" variant="outline" onClick={() => optimize(block.src)}>Preview smaller image</Button>}
             <p role="status" className="text-xs">{note}</p>
           </div>}
-          {block.src&&<details>
-            <summary className="text-sm cursor-pointer">Frame and filter</summary>
-            {(["zoom","crop","rotate"] as const).map(k=><label className="block text-sm mt-2" key={k}>
-              {{zoom:"Zoom",crop:"Vertical focus when zoomed",rotate:"Rotation"}[k]}
-              <input type="range" className="block w-full" min={k==="zoom"?100:k==="rotate"?-180:0} max={k==="zoom"?300:k==="rotate"?180:100}
-                value={block[k]??(k==="zoom"?100:k==="rotate"?0:50)} onChange={e=>onChange({[k]:Number(e.target.value)})}/>
-            </label>)}
-            <select aria-label="Image tone" className="bg-card border p-2" value={block.tone||"color"} onChange={e=>onChange({tone:e.target.value})}>
-              <option value="color">Original color</option><option value="mono">Monochrome</option><option value="sepia">Sepia</option>
-            </select>
-            <Button variant="ghost" onClick={()=>onChange({crop:undefined,zoom:undefined,rotate:undefined,tone:undefined})}>Reset frame</Button>
-            <p className="text-xs">Applies to Original and exports. Readers can still see the full image.</p>
-          </details>}
+          <ImageTools block={block} onChange={onChange}/>
           <Input value={block.caption}
             onChange={(e) => onChange({ caption: e.target.value })}
             placeholder="Caption" data-testid={`input-caption-${block.id}`} />

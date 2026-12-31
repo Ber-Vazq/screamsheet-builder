@@ -31,13 +31,15 @@ const BLOCK_TYPES: { type: Block["type"]; label: string; icon: LucideIcon }[] = 
 
 /** The ordered list of block editors plus the "Add block" palette. */
 export default function BlockListEditor({
-  blocks, onUpdate, onAdd, onRemove, onMove, onReorder, onImage, selected, onSelect,
+  blocks, onUpdate, onAdd, onRemove, onMove, onReorder, onImage, selected, onSelect, pageIds, onPage,
 }: {
   blocks: Block[];
   onUpdate: (id: string, patch: Partial<Block>) => void;
   onAdd: (type: Block["type"], index?:number, clone?:Block) => string;
   selected:string;
   onSelect:(id:string)=>void;
+  pageIds:string[];
+  onPage:(id:string,target?:string)=>void;
   onRemove: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
   onReorder: (activeId: string, overId: string) => void;
@@ -86,6 +88,11 @@ export default function BlockListEditor({
                           }}
                           actions={<div className="flex flex-wrap gap-3 pt-2 text-sm text-primary">
                             <button type="button" onClick={()=>onSelect(onAdd(b.type,i+1,b))}>Duplicate</button>
+                            {pageIds.length<40&&<button onClick={()=>onPage(b.id)} type="button">Page break before</button>}
+                            {pageIds.length>1&&<select className="bg-card max-w-full" aria-label={"Move block "+(i+1)+" to page"} value={b.page||pageIds[0]}
+                              onChange={e=>onPage(b.id,e.target.value)}>
+                              {pageIds.map((id,i)=><option key={id} value={id}>Page {i+1}</option>)}
+                            </select>}
                             <select className="bg-card max-w-full" aria-label={"Insert near block "+(i+1)} value="" onChange={e=>{
                               if (!e.target.value) return;
                               const [side,type] = e.target.value.split(":");

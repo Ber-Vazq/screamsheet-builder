@@ -1,6 +1,12 @@
-import { useState } from "react";
+import { useState,useEffect,useMemo } from "react";
 import { useParams, useSearch } from "wouter";
-import { getTemplate } from "@/lib/templates";
+import { getTemplate,newBlock } from "@/lib/templates";
+import { sections,editPage,moveToPage,type PageAction } from "@shared/documentPages";
+import type { Block } from "@shared/schema";
+import PageTools from "@/components/builder/PageTools";
+import { publicHandout } from "@shared/publicHandout";
+import { readImage } from "@/lib/campaigns";
+import { problem } from "@/lib/workspace";
 import AppShell from "@/components/AppShell";
 import { useSheetState } from "@/hooks/useSheetState";
 import { useSheetPersistence, readSourceParams } from "@/hooks/useSheetPersistence";
@@ -41,9 +47,49 @@ export default function Builder() {
   const exporter = useSheetExport(sheet.title, (kind) => show(kind === "png" ? "PNG exported" : "PDF exported", "Check your downloads"));
   const [tab, setTab] = useState<MobileTab>("edit");
   const [selected,select] = useState("");
+  const [current,pick]=useState("");
+  const [guides,guide]=useState(false);
+  const parts=useMemo(()=>sections(sheet),[sheet]);
+  const player=useMemo(()=>publicHandout(sheet),[sheet]);
+  const index=Math.max(0,parts.findIndex(s=>s.page.id===current));
+  const active=parts[index];
+  const offset=parts.slice(0,index).reduce((sum,s)=>sum+s.blocks.length,0);
+  function add(type:Block["type"],i?:number,clone?:Block){
+    const source=clone??newBlock(type,tpl);
+    return state.addBlock(type,offset+(i??active.blocks.length),sheet.settings.pages?{...source,page:active.page.id}:source);
+  }
+  function choosePage(page:string){
+    pick(page);select("");
+    requestAnimationFrame(()=>{
+      const node=document.querySelector<HTMLElement>('[data-print-page="'+CSS.escape(page)+'"]');
+      const pane=node?.closest<HTMLElement>('[data-testid="preview-box"]');
+      if(pane&&node)pane.scrollTop+=node.getBoundingClientRect().top-pane.getBoundingClientRect().top-16;
+    });
+  }
+  function changePage(action:PageAction,block?:string){
+    const next=editPage(sheet,active.page.id,action,block);
+    state.history.apply(next.item);choosePage(next.id);
+  }
+  useEffect(()=>{
+    const onPaste=async(e:ClipboardEvent)=>{
+      const file=Array.from(e.clipboardData?.files||[]).find(f=>f.type.startsWith("image/"));
+      if(!file||document.querySelector('[role="dialog"]'))return;
+      e.preventDefault();
+      try{
+        const src=await readImage(file);
+        const target=active.blocks.find(b=>b.id===selected&&b.type==="image");
+        if(target)state.updateBlock(target.id,{src});
+        else focusBlock(add("image",undefined,{id:"",type:"image",src,caption:""}));
+      }catch(error){problem(error)}
+    };
+    window.addEventListener("paste",onPaste);
+    return ()=>window.removeEventListener("paste",onPaste);
+  });
   const focusBlock = (id:string) => {
     select(id);
     if (!id) return;
+    const target=parts.find(s=>s.blocks.some(b=>b.id===id));
+    if(target)pick(target.page.id);
     setTab("edit");
     requestAnimationFrame(()=>{
       const row = document.querySelector<HTMLElement>('[data-block-id="'+CSS.escape(id)+'"]');
@@ -108,7 +154,7 @@ export default function Builder() {
         </div>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] gap-6">
-        <div className={`space-y-5 ${tab === "edit" ? "" : "hidden lg:block"}`} data-testid="pane-edit">
+        <div className={`min-w-0 space-y-5 ${tab === "edit" ? "" : "hidden lg:block"}`} data-testid="pane-edit">
           <EditingBanner editingId={persistence.editingId} />
           <SheetFormPanel
             title={sheet.title}
@@ -122,11 +168,17 @@ export default function Builder() {
             commitCategories={state.commitCategories}
             isCustom={sheet.branding.logoStyle === "text" || sheet.branding.logoStyle === "custom-image"}
           />
+          <PageTools sheet={sheet} parts={parts} index={index} pick={choosePage} action={changePage} apply={state.history.apply} guides={guides} guide={guide}/>
           <BlockListEditor
+            pageIds={parts.map(p=>p.page.id)}
+            onPage={(id,page)=>{
+              if(!page)return changePage("break",id);
+              state.history.apply(moveToPage(sheet,id,page));choosePage(page);
+            }}
             selected={selected} onSelect={focusBlock}
-            blocks={sheet.blocks}
+            blocks={active.blocks}
             onUpdate={state.updateBlock}
-            onAdd={state.addBlock}
+            onAdd={add}
             onRemove={state.removeBlock}
             onMove={state.moveBlock}
             onReorder={state.reorderBlock}
@@ -137,14 +189,12 @@ export default function Builder() {
         <div
           data-testid="pane-preview"
           onClick={e=>{
-            const el = (e.target as Element).closest(".ss-body > *");
-            if (!el?.parentElement) return;
-            const b=sheet.blocks[Array.from(el.parentElement.children).indexOf(el)];
-            if (b) focusBlock(b.id);
+            const id=(e.target as Element).closest<HTMLElement>("[data-preview-id]")?.dataset.previewId;
+            if(id)focusBlock(id);
           }}
           className={"[&_.ss-body>*]:cursor-pointer "+(tab === "preview" ? "" : "max-lg:fixed max-lg:top-0 max-lg:-left-[10000px] max-lg:w-[390px] max-lg:pointer-events-none")}
         >
-          <PreviewPane sheet={sheet} sheetRef={exporter.sheetRef} />
+          <PreviewPane sheet={player} sheetRef={exporter.sheetRef} guides={guides} selected={selected}/>
           <ParodyDisclaimer compact className="mt-3" />
         </div>
       </div>
