@@ -406,6 +406,13 @@
    of the dark app chrome. It is captured for PNG/PDF export.
    ============================================================ */
 @layer components {
+  .screamsheet.paper-handout {
+    background: #fff9eb;
+    color: #382411;
+  }
+  .paper-handout :is(.ss-headline-lead, .ss-headline-section, .ss-para, .ss-byline) {
+    font-family: Georgia, serif;
+  }
   .screamsheet {
     font-family: 'Oswald', 'Arial Narrow', sans-serif;
     background: #ffffff;

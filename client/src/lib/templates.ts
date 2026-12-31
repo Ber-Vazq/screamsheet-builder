@@ -1,8 +1,12 @@
 import type { Branding, SheetSettings, Block } from "@shared/schema";
 import type { SheetArtifact } from "@shared/artifact";
 import { nanoid } from "nanoid";
+import { settingTemplates } from "./settingsCatalog";
 
 export type TemplateDef = {
+  starter?: () => Block[];
+  defaults?: {author:string;dateline:string;notice:string};
+  unavailable?: boolean;
   id: string;
   name: string;
   description: string;
@@ -104,9 +108,14 @@ export const TEMPLATES: TemplateDef[] = [
   },
 ];
 
+const blank: TemplateDef = {
+  ...TEMPLATES.find(t => t.id === "custom")!, id:"blank", name:"Untitled handout",
+  settings:{clock:"",categories:[],activeCategory:"",showNav:false,ticker:"",columns:1,hideStatus:true},
+  defaults:{author:"Author",dateline:"Location",notice:"Notice"}, starter:() => []
+};
+const registry = new Map([...TEMPLATES, ...settingTemplates, blank].map(t => [t.id,t]));
 export function getTemplate(id: string): TemplateDef {
-  if (id === "blank") return { ...TEMPLATES.find(t => t.id === "custom")!, id, name: "Untitled handout" };
-  return TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
+  return registry.get(id) ?? { ...blank, id, unavailable:true };
 }
 
 // Starter content so a new sheet isn't empty.
@@ -124,8 +133,13 @@ export function starterBlocks(): Block[] {
   ];
 }
 
-export function newBlock(type: Block["type"]): Block {
+export function newBlock(type: Block["type"], tpl?: TemplateDef): Block {
   const id = nanoid(6);
+  if (tpl?.defaults) {
+    const {author,dateline,notice} = tpl.defaults;
+    if (type === "byline") return {id,type,author,dateline};
+    if (type === "ad") return {id,type,text:notice,sponsor:author,textColor:"#000000"};
+  }
   switch (type) {
     case "headline": return { id, type, text: "NEW HEADLINE", size: "section" };
     case "byline": return { id, type, author: "By STAFF WRITER", dateline: "NIGHT CITY" };
@@ -167,6 +181,6 @@ export function sheetArtifactFromTemplate(tpl: TemplateDef): SheetArtifact {
     branding: tpl.branding,
     // Phase 7: new sheets carry the credit line by default (toggle in the form).
     settings: { ...tpl.settings, showAttribution: true },
-    blocks: tpl.id === "blank" ? [] : starterBlocks(),
+    blocks: tpl.starter ? tpl.starter() : starterBlocks(),
   };
 }

@@ -68,6 +68,7 @@ export default function Builder() {
       }
     >
       <ConfirmFlash flash={flash} />
+      {tpl.unavailable && <p role="status" className="mb-4">Preset unavailable. Saved content keeps its layout; new blocks use neutral defaults.</p>}
       <div className="space-y-3 mb-4">
         <SaveStatusBar
           status={persistence.status}

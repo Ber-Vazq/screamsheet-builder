@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { Mail, MessageSquare, Newspaper } from "lucide-react";
 import { TEMPLATES } from "@/lib/templates";
+import { settingTemplates } from "@/lib/settingsCatalog";
 import { TEXT_TEMPLATES, PLATFORM_LABELS, type TextTemplateDef } from "@/lib/textTemplates";
 import { EMAIL_TEMPLATES, EMAIL_STYLE_LABELS, type EmailTemplateDef } from "@/lib/emailTemplates";
 
@@ -180,6 +181,17 @@ export default function TemplatePicker() {
   const otherTemplates = TEMPLATES.filter((t) => t.branding.logoStyle !== "nct");
   return (
       <section className="mb-12">
+        <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Other worlds</h2>
+        <div className="grid gap-4 sm:grid-cols-2 mb-8">
+          {settingTemplates.map(t => <Link key={t.id} href={"/build/"+t.id} data-testid={"card-template-"+t.id}
+            className="block border bg-card hover-elevate overflow-hidden hud-panel">
+            <div className="py-6 text-center" style={{background:t.branding.headerBg,color:t.branding.headerText}}>
+              <div style={{fontFamily:t.branding.paper ? "Georgia,serif" : "Orbitron,sans-serif"}} className="text-2xl font-bold">{t.branding.outlet}</div>
+              <div className="text-sm mt-1">{t.branding.tagline}</div>
+            </div>
+            <div className="p-3"><strong>{t.name}</strong><p className="text-sm text-muted-foreground">{t.description}</p></div>
+          </Link>)}
+        </div>
         <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4 flex items-center gap-2">
           <Newspaper className="w-4 h-4" /> Night City Today desks
         </h2>
