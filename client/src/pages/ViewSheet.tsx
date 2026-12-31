@@ -5,7 +5,6 @@ import type { Artifact, EmailThreadArtifact, SheetArtifact, TextThreadArtifact }
 import SheetRenderer from "@/components/SheetRenderer";
 import TextThreadRenderer, { PHONE_WIDTH } from "@/components/text/TextThreadRenderer";
 import EmailThreadRenderer, { EMAIL_WIDTH } from "@/components/email/EmailThreadRenderer";
-import { exportPng, exportPdf } from "@/lib/exportSheet";
 import { Button } from "@/components/ui/button";
 import HandoutReader from "@/components/HandoutReader";
 import { BrandMark } from "@/components/AppShell";
@@ -68,6 +67,7 @@ export default function ViewSheet() {
     if (!ref.current || !artifact) return;
     setExporting(true);
     try {
+      const { exportPng, exportPdf } = await import("@/lib/exportSheet");
       if (kind === "png") await exportPng(ref.current, artifact.title);
       else await exportPdf(ref.current, artifact.title);
       show(kind === "png" ? "PNG exported" : "PDF exported", "Check your downloads");

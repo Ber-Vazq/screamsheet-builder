@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
-import { storage } from "./storage";
+import { storage, listSummaries } from "./storage";
 import { insertScreamsheetSchema, insertThreadSchema, type InsertScreamsheet } from "@shared/schema";
 import { validateThreadPayload } from "@shared/threadCodec";
 import {
@@ -113,6 +113,10 @@ export async function registerRoutes(
   // List ONLY the sheets owned by the GM key in ?owner=. No key -> empty list.
   app.get("/api/screamsheets", async (req, res) => {
     const owner = String(req.query.owner ?? "").trim();
+    if (req.query.summary === "1") {
+      res.set("Cache-Control", "private, no-store").json(listSummaries(owner, req.query.page, req.query.kind));
+      return;
+    }
     const sheets = await storage.listScreamsheets(owner);
     // storage already returns newest first
     const { artifacts, skipped } = deserializeMany(sheets, "GET /api/screamsheets");

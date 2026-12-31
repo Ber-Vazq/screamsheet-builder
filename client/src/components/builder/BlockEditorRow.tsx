@@ -1,4 +1,5 @@
 import type { Block, ImagePosition } from "@shared/schema";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +19,27 @@ export default function BlockEditorRow({
   onMove: (d: -1 | 1) => void;
   onImage: (f: File) => void;
 }) {
+  const [candidate, setCandidate] = useState<{src:string; optimized:string} | null>(null);
+  const [note, setNote] = useState("");
+  async function optimize(src: string) {
+    setNote("Preparing preview…");
+    try {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      const ratio = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error();
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const optimized = canvas.toDataURL("image/webp", 0.82);
+      if (optimized.length >= src.length) return setNote("Original is already smaller.");
+      setCandidate({src, optimized});
+      setNote("");
+    } catch { setNote("Could not optimize. Original unchanged."); }
+  }
   const labelMap: Record<Block["type"], string> = {
     headline: "Headline", byline: "Byline", paragraph: "Paragraph", image: "Image",
     pullquote: "Pull quote", ad: "Ad", sidebar: "Sidebar", brief: "Brief", divider: "Divider", "two-column": "Two Columns",
@@ -74,6 +96,16 @@ export default function BlockEditorRow({
           <input type="file" accept="image/*"
             onChange={(e) => e.target.files?.[0] && onImage(e.target.files[0])}
             className="text-xs" data-testid={`input-imagefile-${block.id}`} />
+          {/^data:image\/(jpeg|png|webp);/i.test(block.src) && <div>
+            {candidate && candidate.src === block.src ? <>
+              <img src={candidate.optimized} alt="Optimized still preview" className="max-h-48" />
+              <Button type="button" size="sm" onClick={() => {onChange({src:candidate.optimized}); setCandidate(null);}}>
+                Use smaller still ({Math.round(100 * (1 - candidate.optimized.length / block.src.length))}% smaller)
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setCandidate(null)}>Keep original</Button>
+            </> : <Button type="button" size="sm" variant="outline" onClick={() => optimize(block.src)}>Preview smaller image</Button>}
+            <p role="status" className="text-xs">{note}</p>
+          </div>}
           <Input value={block.caption}
             onChange={(e) => onChange({ caption: e.target.value })}
             placeholder="Caption" data-testid={`input-caption-${block.id}`} />

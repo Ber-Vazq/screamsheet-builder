@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { nanoid } from "nanoid";
+import { listOptions, PAGE_SIZE, summaryPage } from "../../shared/library.js";
 import { supabase, TABLE } from "../_supabase.js";
 import { decodeRows, decodeWritten } from "../_artifacts.js";
 import {
@@ -21,6 +22,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Without a key we return an empty list so no one can browse other people's sheets.
   if (req.method === "GET") {
     const owner = getOwner(req);
+    if (req.query.summary === "1") {
+      res.setHeader("Cache-Control", "private, no-store");
+      if (!owner) return res.status(200).json(summaryPage([]));
+      const {offset, type} = listOptions(req.query.page, req.query.kind);
+      let query = supabase.from(TABLE).select("id,title,template,artifact_type,created_at").eq("owner_key",owner);
+      if (type === "sheet") query = query.or("artifact_type.is.null,artifact_type.eq.sheet");
+      else if (type) query = query.eq("artifact_type",type);
+      const {data,error} = await query.order("created_at",{ascending:false}).order("id",{ascending:false})
+        .range(offset,offset+PAGE_SIZE);
+      if (error) return res.status(500).json({error:"Could not load library"});
+      return res.status(200).json(summaryPage(data ?? []));
+    }
     if (!owner) return res.status(200).json([]);
     const { data, error } = await supabase
       .from(TABLE)
