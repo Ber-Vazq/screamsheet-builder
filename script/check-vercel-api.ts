@@ -25,7 +25,7 @@ let rows: any[] = [];
   let op: "select" | "insert" | "update" = "select";
   let payload: any = null;
   let orderDesc: string | null = null;
-  const match = () => rows.filter((r) => filters.every(([c, v]) => r[c] === v));
+  const match = () => rows.filter((r) => filters.every(([c, v]) => (r[c]??null) === v));
   const run = () => {
     if (op === "insert") {
       const row = { artifact_type: null, schema_version: null, updated_at: null, ...payload };
@@ -42,6 +42,7 @@ let rows: any[] = [];
     return out;
   };
   const q: any = {
+    is: (c:string,v:null)=>{filters.push([c,v]);return q;},
     select: () => q,
     eq: (c: string, v: unknown) => { filters.push([c, v]); return q; },
     order: (c: string, o: any) => { if (o?.ascending === false) orderDesc = c; return q; },
@@ -174,7 +175,7 @@ assert.deepEqual(mixed.body.map((x: any) => [x.id, x.version]), [["b", 1], ["c",
   assert.ok(ok.body.includes("https://screamsheet.vercel.app/og-default.png"));
   assert.ok(ok.body.includes("url=/#/s/shr1"));
   assert.ok(!ok.body.includes("PRIVATE"), "private title must not leak");
-  assert.match(ok.headers["cache-control"], /s-maxage=300/);
+  assert.match(ok.headers["cache-control"], /no-store/);
   const missing = await call(sharePage, { id: "nope" });
   assert.equal(missing.status, 404);
   assert.ok(missing.body.includes("Screamsheet not found"));

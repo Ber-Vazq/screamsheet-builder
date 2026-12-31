@@ -3,6 +3,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { supabase, TABLE } from "../_supabase.js";
 import { decodeRow } from "../_artifacts.js";
+import { publicHandout,withheld } from "../../shared/publicHandout.js";
 import { describeArtifact, isValidShareId, renderSharePage } from "../../shared/shareMeta.js";
 
 function originOf(req: VercelRequest): string {
@@ -19,6 +20,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const raw = Array.isArray(req.query.id) ? req.query.id[0] : req.query.id;
   const origin = originOf(req);
   res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control","no-store");
 
   if (!isValidShareId(raw)) {
     return res.status(404).send(renderSharePage({ origin, id: String(raw ?? ""), found: false }));
@@ -31,13 +33,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).send(renderSharePage({ origin, id: raw, found: true }));
   }
+  if(data&&withheld(data))return res.status(404).send(renderSharePage({origin,id:raw,found:false}));
   const artifact = data ? decodeRow(data, "GET /s/:id") : null;
   if (!artifact) {
-    res.setHeader("Cache-Control", "public, s-maxage=60");
     return res.status(data ? 200 : 404).send(renderSharePage({ origin, id: raw, found: Boolean(data) }));
   }
-  const { title, description } = describeArtifact(artifact);
-  // Short CDN cache: previews pick up edits within a few minutes.
-  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+  const { title, description } = describeArtifact(publicHandout(artifact));
   return res.status(200).send(renderSharePage({ origin, id: raw, found: true, title, description }));
 }

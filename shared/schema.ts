@@ -39,6 +39,12 @@ export type Branding = {
 };
 
 export type SheetSettings = {
+  pages?: {id:string;columns:1|2|3;margin:number}[];
+  repeatHeader?:boolean;
+  numberPages?:boolean;
+  effect?:string;
+  intensity?:number;
+  onStage?:string|null;
   hideStatus?: boolean;
   clock: string; // e.g. "12:00 AM"
   categories: string[]; // nav tabs
@@ -61,17 +67,17 @@ export type ImagePosition =
   | "float-right"
   | "float-left";
 
-export type Block =
+export type Block = {page?:string;visibility?:"hidden"|"sealed"} & (
   | { id: string; type: "headline"; text: string; size: "lead" | "section" }
   | { id: string; type: "byline"; author: string; dateline: string }
   | { id: string; type: "paragraph"; text: string }
-  | { id: string; type: "image"; src: string; caption: string; position?: ImagePosition; colSpan?: 1 | 2; crop?:number; tone?:string; zoom?:number; rotate?:number }
+  | { id: string; type: "image"; src: string; caption: string; position?: ImagePosition; colSpan?: 1 | 2; crop?:number; tone?:string; zoom?:number; rotate?:number; focusX?:number; brightness?:number;contrast?:number; frame?:number }
   | { id: string; type: "pullquote"; text: string; attribution: string }
   | { id: string; type: "ad"; text: string; sponsor: string; bgColor?: string; bgImage?: string; textColor: string; }
   | { id: string; type: "sidebar"; heading: string; text: string }
-  | { id: string; type: "brief"; heading: string; text: string }
+  | { id: string; type: "brief"; heading: string; text: string; releasedAt?:number; format?:string; group?:string }
   | { id: string; type: "divider" }
-  | { id: string; type: "two-column"; left: TwoColumnSlot; right: TwoColumnSlot };
+  | { id: string; type: "two-column"; left: TwoColumnSlot; right: TwoColumnSlot });
 
 export const blockSchema: z.ZodType<Block> = z.any();
 export const brandingSchema: z.ZodType<Branding> = z.any();

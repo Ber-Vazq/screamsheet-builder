@@ -66,6 +66,7 @@ export function normalizeTextMessages(raw: unknown): TextMessage[] {
     .map((m) => {
       const kind = KINDS.includes(m.kind as TextMessageKind) ? (m.kind as TextMessageKind) : "text";
       const msg: TextMessage = {
+        ...(m.visibility==="hidden"||m.visibility==="sealed"?{visibility:m.visibility}:{}),
         id: String(m.id),
         from: str(m.from),
         body: str(m.body),
@@ -127,6 +128,7 @@ export function normalizeEmailMessages(raw: unknown): EmailMessage[] {
     .filter((m) => typeof m.id === "string" && m.id !== "")
     .slice(0, MAX_MESSAGES)
     .map((m) => ({
+      ...(m.visibility==="hidden"||m.visibility==="sealed"?{visibility:m.visibility as "hidden"|"sealed"}:{}),
       id: String(m.id),
       fromName: str(m.fromName),
       fromAddress: str(m.fromAddress),

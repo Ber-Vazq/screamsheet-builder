@@ -4,6 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "test:studio": "tsx script/check-studio-db.ts && tsx script/check-vercel-api.ts",
     "test": "tsx script/check-artifacts.ts && tsx script/check-phase6.ts && tsx script/check-phase7.ts && tsx script/check-phase8.ts && tsx script/check-phase9.ts && tsx script/check-settings.ts",
     "benchmark": "python script/benchmark.py",
     "dev": "NODE_ENV=development tsx server/index.ts",
@@ -88,6 +89,7 @@
     "zod-validation-error": "^3.4.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/typography": "^0.5.15",
     "@tailwindcss/vite": "^4.1.18",
     "@types/better-sqlite3": "^7.6.12",
