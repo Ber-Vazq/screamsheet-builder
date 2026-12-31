@@ -6,6 +6,26 @@ import type { Artifact, SheetArtifact } from "../../../shared/artifact";
 import type { Block, Branding } from "../../../shared/schema";
 
 const PREFIX = "screamsheet:draft:";
+/** Return a route only, never render draft contents on the landing page. */
+export function latestDraftPath(): string | null {
+  const ls = storage();
+  if (!ls) return null;
+  let latest = 0, path = null;
+  try {
+    for (const key of Object.keys(ls)) {
+      if (!key.startsWith(PREFIX)) continue;
+      const draft = readDraft(key);
+      if (!draft || draft.savedAt <= latest || !draft.sheet.template) continue;
+      const suffix = key.slice(PREFIX.length);
+      const kind = draft.sheet.type === "sheet" ? "" : draft.sheet.type === "textThread" ? "text/" : "email/";
+      const query = suffix.startsWith("new:") ? "" : suffix.startsWith("copy:")
+        ? "?load=" + encodeURIComponent(suffix.slice(5)) : "?edit=" + encodeURIComponent(suffix);
+      latest = draft.savedAt;
+      path = "/build/" + kind + encodeURIComponent(draft.sheet.template) + query;
+    }
+  } catch { return null; }
+  return path;
+}
 /** Stay well below the ~5 MB per-origin localStorage limit. */
 export const MAX_DRAFT_CHARS = 4_000_000;
 

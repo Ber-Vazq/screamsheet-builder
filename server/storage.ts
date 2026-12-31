@@ -44,6 +44,18 @@ for (const ddl of [
 }
 
 export const db = drizzle(sqlite);
+import { listOptions, PAGE_SIZE, summaryPage } from "@shared/library";
+
+export function listSummaries(owner: string, page: unknown, kind: unknown) {
+  if (!owner) return summaryPage([]);
+  const {offset, type} = listOptions(page, kind);
+  const rows = sqlite.prepare(`SELECT id,title,template,artifact_type,created_at FROM screamsheets
+    WHERE owner_key = ? AND (? IS NULL OR coalesce(artifact_type,'sheet') = ?)
+    AND json_valid(branding) AND json_valid(settings) AND json_valid(blocks)
+    ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`)
+    .all(owner, type, type, PAGE_SIZE + 1, offset);
+  return summaryPage(rows as Parameters<typeof summaryPage>[0]);
+}
 
 export interface IStorage {
   createScreamsheet(data: InsertScreamsheet, meta?: WriteMetadata): Promise<Screamsheet>;

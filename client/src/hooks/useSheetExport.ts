@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { exportPng, exportPdf } from "@/lib/exportSheet";
 import { useToast } from "@/hooks/use-toast";
 
 export type ExportKind = "png" | "pdf";
@@ -14,6 +13,7 @@ export function useSheetExport(title: string, onDone?: (kind: ExportKind) => voi
     if (!sheetRef.current) return;
     setExporting(true);
     try {
+      const { exportPng, exportPdf } = await import("@/lib/exportSheet");
       if (kind === "png") await exportPng(sheetRef.current, title);
       else await exportPdf(sheetRef.current, title);
       onDone?.(kind);

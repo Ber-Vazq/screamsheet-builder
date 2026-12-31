@@ -6,11 +6,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics } from "@vercel/analytics/react";
 import NotFound from "@/pages/not-found";
-import Home from "@/pages/Home";
-import Builder from "@/pages/Builder";
+import { lazy, Suspense } from "react";
+const Home = lazy(() => import("@/pages/Home"));
+const Builder = lazy(() => import("@/pages/Builder"));
 import ViewSheet from "@/pages/ViewSheet";
-import TextBuilder from "@/pages/TextBuilder";
-import EmailBuilder from "@/pages/EmailBuilder";
+const TextBuilder = lazy(() => import("@/pages/TextBuilder"));
+const EmailBuilder = lazy(() => import("@/pages/EmailBuilder"));
 
 function AppRouter() {
   return (
@@ -36,7 +37,7 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <Router hook={useHashLocation}>
-          <AppRouter />
+          <Suspense fallback={<p role="status" className="p-6">Loading workspace…</p>}><AppRouter /></Suspense>
         </Router>
         <Analytics />
       </TooltipProvider>

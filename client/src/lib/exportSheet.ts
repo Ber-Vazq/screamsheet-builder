@@ -1,5 +1,4 @@
 import { toPng } from "html-to-image";
-import { jsPDF } from "jspdf";
 import { fitToLetter } from "@shared/pdfLayout";
 
 function slug(s: string) {
@@ -96,6 +95,7 @@ export async function exportPng(node: HTMLElement, title: string) {
 }
 
 export async function exportPdf(node: HTMLElement, title: string) {
+  const { jsPDF } = await import("jspdf");
   const dataUrl = await renderPng(node);
   const img = new Image();
   await new Promise((resolve, reject) => {

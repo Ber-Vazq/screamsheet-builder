@@ -28,6 +28,7 @@ export const screamsheets = sqliteTable("screamsheets", {
 });
 
 export type Branding = {
+  paper?: boolean;
   outlet: string; // e.g. "NIGHT CITY TODAY"
   tagline: string; // e.g. "NEWS"
   accent: string; // hex highlight color for active tab / rules
@@ -38,6 +39,7 @@ export type Branding = {
 };
 
 export type SheetSettings = {
+  hideStatus?: boolean;
   clock: string; // e.g. "12:00 AM"
   categories: string[]; // nav tabs
   activeCategory: string; // which tab is highlighted in accent

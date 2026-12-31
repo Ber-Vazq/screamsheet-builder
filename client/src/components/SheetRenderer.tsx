@@ -168,8 +168,8 @@ const SheetRenderer = forwardRef<HTMLDivElement, Props>(({ branding, settings, b
   const isOptic = branding.logoStyle === "optic";
 
   return (
-    <div className="screamsheet" ref={ref} data-sheet>
-      <StatusBar settings={settings} headerText="#111" />
+    <div className={branding.paper ? "screamsheet paper-handout" : "screamsheet"} ref={ref} data-sheet>
+      {!settings.hideStatus && <StatusBar settings={settings} headerText="#111" />}
 
       {isOptic ? (
         <div className="ss-tabloid-masthead" style={{ background: branding.headerBg, color: branding.headerText }}>
@@ -197,7 +197,7 @@ const SheetRenderer = forwardRef<HTMLDivElement, Props>(({ branding, settings, b
                   />
               ) : (
               <div style={{ lineHeight: 1 }}>
-                <div style={{ fontFamily: "'Orbitron',sans-serif", fontWeight: 900, fontSize: 26, color: branding.accent }}>
+                <div style={{ fontFamily: branding.paper ? "Georgia,serif" : "'Orbitron',sans-serif", fontWeight: 900, fontSize: 26, color: branding.accent }}>
                   {branding.outlet}
                 </div>
                 <div style={{ fontFamily: "'Share Tech Mono',monospace", fontSize: 11, letterSpacing: 2, color: branding.headerText }}>

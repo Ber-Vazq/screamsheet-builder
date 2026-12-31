@@ -40,7 +40,7 @@ export function useSheetState(tpl: TemplateDef) {
       setBlocks((bs) => bs.map((b) => (b.id === id ? ({ ...b, ...patch } as Block) : b))),
     [setBlocks],
   );
-  const addBlock = useCallback((type: Block["type"]) => setBlocks((bs) => [...bs, newBlock(type)]), [setBlocks]);
+  const addBlock = useCallback((type: Block["type"]) => setBlocks((bs) => [...bs, newBlock(type, tpl)]), [setBlocks, tpl]);
   const removeBlock = useCallback((id: string) => setBlocks((bs) => bs.filter((b) => b.id !== id)), [setBlocks]);
   const moveBlock = useCallback(
     (id: string, dir: -1 | 1) =>

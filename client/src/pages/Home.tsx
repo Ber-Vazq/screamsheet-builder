@@ -3,7 +3,9 @@ import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Artifact } from "@shared/artifact";
+import type { Summary, LibraryPage } from "@shared/library";
 import TemplatePicker from "@/components/builder/TemplatePicker";
+import { latestDraftPath } from "@/lib/drafts";
 import { getGmKey, setGmKey, clearGmKey } from "@/lib/gmKey";
 import AppShell from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -22,18 +24,14 @@ const FILTERS: { id: LibraryFilter; label: string }[] = [
 const TYPE_BADGE: Record<Artifact["type"], string> = { sheet: "Sheet", textThread: "Text", emailThread: "Email" };
 
 /** Where Edit / Duplicate go for each artifact type. */
-function builderPath(a: Artifact): string {
+function builderPath(a: Summary): string {
   if (a.type === "textThread") return `/build/text/${a.template}`;
   if (a.type === "emailThread") return `/build/email/${a.template}`;
   return `/build/${a.template}`;
 }
-function cardSubtitle(a: Artifact): string {
-  if (a.type === "sheet") return a.branding.outlet;
-  if (a.type === "textThread") return a.headerTitle || `${a.messages.length} messages`;
-  return a.subject || a.clientName;
-}
 
 export default function Home() {
+  const [resume] = useState(latestDraftPath);
   const { toast } = useToast();
 
   // GM key state — gates the private library. Seeded from guarded storage.
@@ -41,12 +39,15 @@ export default function Home() {
   const [draftKey, setDraftKey] = useState<string>("");
   const hasKey = gmKey.length > 0;
   const [filter, setFilter] = useState<LibraryFilter>("all");
+  const [page, setPage] = useState(0);
 
   const unlock = () => {
     const k = draftKey.trim();
     if (!k) return;
     setGmKey(k);
     setGmKeyState(k);
+    setPage(0);
+    setFilter("all");
     setDraftKey("");
     queryClient.invalidateQueries({ queryKey: ["/api/screamsheets"] });
     toast({ title: "Library unlocked", description: "Showing screamsheets saved with this GM key." });
@@ -60,15 +61,16 @@ export default function Home() {
   };
 
   // Only fetch the library when a key is present, and scope it by ?owner=.
-  const { data: items, isLoading, isError, error, refetch } = useQuery<Artifact[]>({
-    queryKey: ["/api/screamsheets", { owner: gmKey }],
+  const { data, isLoading, isError, error, refetch } = useQuery<LibraryPage>({
+    queryKey: ["/api/screamsheets", { owner: gmKey, page, filter }],
     enabled: hasKey,
     queryFn: async () => {
-      const res = await apiRequest("GET", `/api/screamsheets?owner=${encodeURIComponent(gmKey)}`);
-      return (await res.json()) as Artifact[];
+      const params = new URLSearchParams({owner:gmKey,summary:"1",page:String(page),kind:filter});
+      const res = await apiRequest("GET", "/api/screamsheets?" + params);
+      return res.json();
     },
   });
-  const sheets = items?.filter((a) => filter === "all" || a.type === filter);
+  const sheets = data?.items;
 
   const del = useMutation({
     mutationFn: (id: string) =>
@@ -89,31 +91,37 @@ export default function Home() {
           <span className="w-2 h-2 bg-primary rounded-full animate-pulse" /> Night City Press Terminal
         </div>
         <h1 className="text-xl font-bold uppercase tracking-tight max-w-3xl" style={{ fontFamily: "'Orbitron',sans-serif" }}>
-          Forge a screamsheet, drop it on your players
+          Make a handout for your next session
         </h1>
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Pick a template, fill in the form, and export a print-ready sheet — or save a shareable link your crew can read in-browser. Built for Cyberpunk tables and any neon-soaked setting.
+          Edit a newspaper, text thread or email. Print it or send players a link. No key needed to try it.
         </p>
+        <div className="flex flex-wrap gap-2 mt-4">
+          {resume && <Button asChild><Link href={resume}>Resume draft</Link></Button>}
+          <Button asChild variant={resume ? "outline" : "default"}><Link href="/build/nct-tech">Try a sample</Link></Button>
+          <Button asChild variant="outline"><Link href="/build/blank">Start blank</Link></Button>
+          <Button variant="outline" onClick={() => document.getElementById("library")?.focus()}>Open library</Button>
+        </div>
       </section>
 
       {/* Templates */}
       <TemplatePicker />
 
       {/* Library */}
-      <section>
+      <section id="library" tabIndex={-1} className="scroll-mt-20">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
             <ShieldCheck className="w-4 h-4" /> Your private library
           </h2>
           {hasKey && (
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1" role="group" aria-label="Filter library" data-testid="library-filters">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Filter library" data-testid="library-filters">
                 {FILTERS.map((f) => (
                   <button
                     key={f.id}
                     type="button"
                     aria-pressed={filter === f.id}
-                    onClick={() => setFilter(f.id)}
+                    onClick={() => { setPage(0); setFilter(f.id); }}
                     data-testid={`filter-${f.id}`}
                     className={`px-2.5 py-1 text-xs uppercase tracking-widest border transition-colors ${
                       filter === f.id ? "bg-primary text-primary-foreground border-primary" : "border-card-border text-muted-foreground hover:text-foreground"
@@ -169,7 +177,7 @@ export default function Home() {
             <p className="text-xs text-muted-foreground mt-1 break-all">{(error instanceof Error ? error.message : String(error)).slice(0, 300)}</p>
             <Button size="sm" variant="outline" className="mt-3" onClick={() => refetch()} data-testid="button-retry-library">Retry</Button>
           </div>
-        ) : items && items.length > 0 && sheets && sheets.length === 0 ? (
+        ) : filter !== "all" && sheets && sheets.length === 0 ? (
           <div className="border border-dashed border-border p-8 text-center hud-panel bg-card/40" data-testid="library-filter-empty">
             <p className="text-muted-foreground text-sm">Nothing of this type yet.</p>
           </div>
@@ -194,13 +202,13 @@ export default function Home() {
                       >
                         {TYPE_BADGE[s.type]}
                       </span>
-                      <span className="truncate">{cardSubtitle(s)}{s.createdAt != null ? ` · ${new Date(s.createdAt).toLocaleDateString()}` : ""}</span>
+                      <span className="truncate">{s.template.replace(/-/g," ")}{s.createdAt != null ? ` · ${new Date(s.createdAt).toLocaleDateString()}` : ""}</span>
                     </div>
                   </div>
                   <Button
                     size="icon" variant="ghost"
                     className="shrink-0 text-destructive"
-                    onClick={() => del.mutate(s.id)}
+                    onClick={() => { if (window.confirm("Delete “" + s.title + "”? Its player link will stop working.")) del.mutate(s.id); }}
                     data-testid={`button-delete-${s.id}`}
                     aria-label="Delete"
                   >
@@ -222,6 +230,11 @@ export default function Home() {
             ))}
           </div>
         )}
+        {hasKey && (page > 0 || data?.more) && <nav className="flex justify-center items-center gap-4 mt-4" aria-label="Library pages">
+          <Button variant="outline" disabled={!page} onClick={() => setPage(page-1)}>Previous</Button>
+          <span aria-live="polite">Page {page+1}</span>
+          <Button variant="outline" disabled={!data?.more} onClick={() => setPage(page+1)}>Next</Button>
+        </nav>}
       </section>
     </AppShell>
   );
