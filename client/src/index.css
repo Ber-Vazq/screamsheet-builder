@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The available width depends on the number of actions, not just the viewport. */
+.ss-brand { container-type: inline-size; max-width: 13rem; }
+@container (max-width: 12.5rem) {
+  .ss-brand > span { display: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   @keyframes handout-arrival {
     from { opacity: .35; transform: translateY(10px); }

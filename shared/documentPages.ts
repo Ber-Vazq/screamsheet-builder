@@ -35,7 +35,12 @@ export function assemble(item: SheetArtifact, parts: Section[]): SheetArtifact {
   };
 }
 export type PageAction =
-  "add" | "duplicate" | "delete" | "earlier" | "later" | "break";
+  | "add"
+  | "duplicate"
+  | "delete"
+  | "earlier"
+  | "later"
+  | "break";
 export function editPage(
   a: SheetArtifact,
   id: string,

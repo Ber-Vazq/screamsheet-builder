@@ -216,7 +216,11 @@ export async function importCampaign(
         item.blocks = item.blocks.flatMap((b) => {
           if (b.type !== "brief") return [];
           const id = ids.get(b.text);
-          return id ? [{ ...b, text: id, id }] : [];
+          // Keep the GM's archive history, but all imported links start held.
+          // Reopening the archive must not disclose their labels before release.
+          return id
+            ? [{ ...b, text: id, id, visibility: "hidden" as const }]
+            : [];
         });
         item.settings.onStage = null;
       }

@@ -216,18 +216,24 @@ export function Delivery({
     kind?: string;
     at: number;
   } | null>(null);
-  const prev = useRef("");
+  const prev = useRef<string>();
+  const seen = useRef<Set<string>>();
   useEffect(() => {
     const board = item.type === "sheet" && item.template === "session-index";
-    const latest = board ? briefs(item).at(-1) : null;
-    const stamp = board
-      ? (latest?.id ?? "empty")
-      : String(item.updatedAt ?? item.createdAt);
+    const stamp = String(item.updatedAt ?? item.createdAt);
     if (stamp === prev.current) return;
-    const first = !prev.current;
+    const first = prev.current == null;
     prev.current = stamp;
-    if (board && (!latest || first)) return;
-    const kind = latest?.format ?? item.type;
+    let kind: string = item.type;
+    if (board) {
+      const entries = briefs(item);
+      const token = (b: Brief) => b.id + ":" + (b.releasedAt ?? "");
+      const latest = entries.filter((b) => !seen.current?.has(token(b))).at(-1);
+      seen.current = new Set(entries.map(token));
+      // Do not announce a prior release as new when a later one is withdrawn.
+      if (first || !latest) return;
+      kind = latest.format ?? "sheet";
+    }
     const label =
       kind === "emailThread"
         ? "Incoming email"

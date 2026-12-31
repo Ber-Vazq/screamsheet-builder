@@ -41,7 +41,7 @@ export default function HandoutReader({ item,expand,count }: { item: Artifact;ex
     </> : item.type === "textThread" ? <>
       <h1 className="font-bold">{item.headerTitle}</h1><p>{item.headerSubtitle}</p>
       {item.messages.slice(0,count).map(m => <section key={m.id}>
-        <h2 className="text-primary font-semibold">{m.kind === "system" ? "System" : item.participants.find(p => p.id === m.from)?.name || "Unknown"} · {m.sentAt}</h2>
+        <h2 className="text-primary font-semibold">{m.kind === "system" ? "System" : item.participants.find(p => p.id === m.from)?.name || "Unknown"}{m.sentAt && " · " + m.sentAt}</h2>
         {m.kind === "image" && m.imageSrc && <button onClick={()=>expand(m.imageSrc!)}><img src={m.imageSrc} alt="Message attachment" /></button>}
         <p>{m.body}</p>{m.from === item.selfId && m.status !== "none" && <small>{m.status}</small>}
       </section>)}
@@ -49,10 +49,18 @@ export default function HandoutReader({ item,expand,count }: { item: Artifact;ex
       <h1 className="text-2xl font-bold">{item.subject}</h1>
       <p>{[item.clientName,item.mailbox,item.classification].filter(Boolean).join(" · ")}</p>
       {item.messages.slice(0,count).map(m => <section key={m.id} className="border-t pt-4 space-y-3">
-        <h2 className="font-bold">{m.flagged && "Flagged: "}{m.subject}</h2>
-        <div className="text-base text-muted-foreground">From: {m.fromName} {m.fromAddress} · {m.sentAt}<br />To: {m.to.join(", ")}
-          {m.cc.length > 0 && <div>Cc: {m.cc.join(", ")}</div>}</div>
-        <p>{m.body}</p>
+        {(m.flagged || (m.subject && m.subject !== item.subject)) && (
+          <h2 className="font-bold">{m.flagged && "Flagged: "}{m.subject || item.subject}</h2>
+        )}
+        {(m.fromName || m.fromAddress || m.sentAt || m.to.length > 0 || m.cc.length > 0) && (
+          <div className="text-base text-muted-foreground">
+            {(m.fromName || m.fromAddress) && <div>From: {[m.fromName, m.fromAddress].filter(Boolean).join(" ")}</div>}
+            {m.sentAt && <div>{m.sentAt}</div>}
+            {m.to.length > 0 && <div>To: {m.to.join(", ")}</div>}
+            {m.cc.length > 0 && <div>Cc: {m.cc.join(", ")}</div>}
+          </div>
+        )}
+        {m.body && <p>{m.body}</p>}
         {m.attachments.length > 0 && <p>Attachments: {m.attachments.join(", ")}</p>}
         {m.quoted && <blockquote className="border-l-2 pl-4">{m.quoted}</blockquote>}
       </section>)}

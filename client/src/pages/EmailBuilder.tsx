@@ -78,6 +78,7 @@ export default function EmailBuilder() {
           onExport={exporter.doExport}
           isSaving={persistence.isSaving}
           isEditing={!!persistence.editingId}
+          held={persistence.held}
           onSave={persistence.save}
         />
       }
@@ -94,6 +95,7 @@ export default function EmailBuilder() {
           status={persistence.status}
           autosaveEnabled={persistence.autosaveEnabled}
           isEditing={!!persistence.editingId}
+          held={persistence.held}
           hasGmKey={persistence.hasGmKey}
           draftNote={persistence.draftNote}
           onRetry={persistence.retry}
@@ -109,7 +111,7 @@ export default function EmailBuilder() {
           <EditingBanner editingId={persistence.editingId} noun="thread" />
           <EmailComposerPanel state={state} />
           <QuotedThreadEditor state={state} />
-          <ShareLinkPanel shareUrl={persistence.shareUrl} onCopy={persistence.copyLink} />
+          <ShareLinkPanel shareUrl={persistence.shareUrl} held={persistence.held} onCopy={persistence.copyLink} />
         </div>
         <div
           data-testid="pane-preview"

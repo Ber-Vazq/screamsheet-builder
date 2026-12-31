@@ -59,7 +59,7 @@ import {
   type StudioCommand,
 } from "@shared/studio";
 import type { Block } from "@shared/schema";
-import { archiveSheet,publicHandout } from "@shared/publicHandout";
+import { archiveSheet, publicHandout } from "@shared/publicHandout";
 import { buildWritePayload } from "@shared/writeMetadata";
 import { sheetArtifactFromTemplate, getTemplate } from "@/lib/templates";
 
@@ -154,8 +154,8 @@ export function GmPreview({ id, close }: { id: string; close: () => void }) {
   const { owner } = useWorkspace();
   const [player, toggle] = useState(false);
   const [image, expand] = useState("");
-  const [busy,wait]=useState(false);
-  const [status,tell]=useState("");
+  const [busy, wait] = useState(false);
+  const [status, tell] = useState("");
   const { data, error, refetch, isFetching } = useQuery({
     queryKey: ["studio-preview", owner, id],
     queryFn: () => ownerRead(id, owner),
@@ -163,23 +163,31 @@ export function GmPreview({ id, close }: { id: string; close: () => void }) {
     staleTime: 0,
     gcTime: 0,
   });
-  async function publish(item:Artifact) {
-    if(busy||!data||!navigator.onLine)return;
+  async function publish(item: Artifact) {
+    if (busy || !data || !navigator.onLine) return;
     wait(true);
     tell("Saving reveal…");
-    try{
-      const res=await apiRequest("PUT",library+"/"+encodeURIComponent(id),{
-        ...buildWritePayload(item,item.version===0?"legacy":"v1"),
-        expectedAt:data.updatedAt??data.createdAt
-      },gmHeaders(owner));
-      const saved:Artifact=await res.json();
-      await cacheHandout(owner,saved).catch(problem);
+    try {
+      const res = await apiRequest(
+        "PUT",
+        library + "/" + encodeURIComponent(id),
+        {
+          ...buildWritePayload(item, item.version === 0 ? "legacy" : "v1"),
+          expectedAt: data.updatedAt ?? data.createdAt,
+        },
+        gmHeaders(owner),
+      );
+      const saved: Artifact = await res.json();
+      await cacheHandout(owner, saved).catch(problem);
       await invalidate(owner);
       tell("Reveal saved. Players with access will see the update shortly.");
-    }catch{
-      tell("Could not save the reveal. Check the latest handout before trying again.");
-    }finally{
-      await refetch();wait(false);
+    } catch {
+      tell(
+        "Could not save the reveal. Check the latest handout before trying again.",
+      );
+    } finally {
+      await refetch();
+      wait(false);
     }
   }
   return (
@@ -215,8 +223,19 @@ export function GmPreview({ id, close }: { id: string; close: () => void }) {
                 Edit handout
               </a>
             </div>
-            {status&&<p role="status" className="text-sm">{status}</p>}
-            {!player&&!image&&<Reveals item={data} apply={publish} live busy={busy||isFetching||!navigator.onLine}/>}
+            {status && (
+              <p role="status" className="text-sm">
+                {status}
+              </p>
+            )}
+            {!player && !image && (
+              <Reveals
+                item={data}
+                apply={publish}
+                live
+                busy={busy || isFetching || !navigator.onLine}
+              />
+            )}
             {image ? (
               <button onClick={() => expand("")}>
                 Close image
@@ -346,9 +365,10 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
     };
   }, [ids, loading, desk.tags]);
   useEffect(() => {
-    setGroup("");setHeading("");
+    setGroup("");
+    setHeading("");
     filter("");
-  }, [campaign?.id,board]);
+  }, [campaign?.id, board]);
   async function act(fn: () => Promise<unknown>) {
     if (busy) return;
     wait(true);
@@ -368,7 +388,12 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
     ).catch(problem);
   const command = async (cmd: StudioCommand) => {
     await studio(cmd, owner);
-    if (board&&(cmd.action === "release" || cmd.action === "cue" || cmd.action==="stage"))
+    if (
+      board &&
+      (cmd.action === "release" ||
+        cmd.action === "cue" ||
+        cmd.action === "stage")
+    )
       await archive.refetch();
     if (cmd.action !== "cue") await reload();
   };
@@ -383,7 +408,13 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
     });
   const reveal = (id: string) =>
     act(async () => {
-      await command({ action: "release", id, board, group: group.trim(),heading:heading.trim() });
+      await command({
+        action: "release",
+        id,
+        board,
+        group: group.trim(),
+        heading: heading.trim(),
+      });
       setHeading("");
       if (desk.order.includes(id))
         await modifyDesk((d) => ({
@@ -580,7 +611,7 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
         </Button>
       )}
       {ready && (
-        <div className="border-y py-3 flex flex-wrap gap-4 justify-between">
+        <div className="border-y py-4 grid gap-4 lg:grid-cols-2">
           <div className="min-w-0">
             <p className="font-semibold mb-1">Player link</p>
             <a
@@ -620,7 +651,7 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
               Idle screen
             </Button>
           </div>
-          <label className="w-full max-w-sm">
+          <label className="w-full">
             Public section for new reveals (optional)
             <Input
               value={group}
@@ -630,9 +661,15 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
               onChange={(e) => setGroup(e.target.value)}
             />
           </label>
-          <label className="w-full max-w-sm">
+          <label className="w-full">
             Public title for the next reveal (optional)
-            <Input value={heading} maxLength={180} className="mt-1" placeholder="Otherwise numbered automatically" onChange={e=>setHeading(e.target.value)}/>
+            <Input
+              value={heading}
+              maxLength={180}
+              className="mt-1"
+              placeholder="Otherwise numbered automatically"
+              onChange={(e) => setHeading(e.target.value)}
+            />
           </label>
         </div>
       )}
@@ -781,7 +818,10 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
                           : "Earlier release"}
                       </p>
                     </div>
-                    {x && stages[x.id] == null && !b.visibility && previewButton(x)}
+                    {x &&
+                      stages[x.id] == null &&
+                      !b.visibility &&
+                      previewButton(x)}
                     {x && stages[x.id] == null && !b.visibility ? (
                       <Button
                         disabled={disabled || !ready}

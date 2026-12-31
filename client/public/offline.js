@@ -1,5 +1,5 @@
 // Opt-in only. IndexedDB, never the shared Cache API, holds the GM's private files.
-// API responses, player links, query strings and cross-origin data bypass this worker.
+// API responses and /s/ player links always bypass this worker.
 self.addEventListener("install", (event) =>
   event.waitUntil(self.skipWaiting()),
 );
@@ -9,7 +9,17 @@ self.addEventListener("activate", (event) =>
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== self.location.origin || url.search)
+  if (req.method !== "GET" || url.origin !== self.location.origin) return;
+  // Older bookmarks used /?edit=id#/build/... or /?load=id#/build/....
+  // Only fall back to the static shell. Never cache a URL with a query.
+  if (
+    url.search &&
+    !(
+      req.mode === "navigate" &&
+      url.pathname === "/" &&
+      /^\?(edit|load)=[\w-]+$/.test(url.search)
+    )
+  )
     return;
   if (
     !["/", "/index.html"].includes(url.pathname) &&

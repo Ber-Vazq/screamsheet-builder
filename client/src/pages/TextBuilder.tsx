@@ -77,6 +77,7 @@ export default function TextBuilder() {
           onExport={exporter.doExport}
           isSaving={persistence.isSaving}
           isEditing={!!persistence.editingId}
+          held={persistence.held}
           onSave={persistence.save}
         />
       }
@@ -93,6 +94,7 @@ export default function TextBuilder() {
           status={persistence.status}
           autosaveEnabled={persistence.autosaveEnabled}
           isEditing={!!persistence.editingId}
+          held={persistence.held}
           hasGmKey={persistence.hasGmKey}
           draftNote={persistence.draftNote}
           onRetry={persistence.retry}
@@ -107,7 +109,7 @@ export default function TextBuilder() {
         <div {...nav.editor} className={`min-w-0 space-y-5 ${tab === "edit" ? "" : "hidden lg:block"}`} data-testid="pane-edit">
           <EditingBanner editingId={persistence.editingId} noun="thread" />
           <TextThreadEditor state={state} />
-          <ShareLinkPanel shareUrl={persistence.shareUrl} onCopy={persistence.copyLink} />
+          <ShareLinkPanel shareUrl={persistence.shareUrl} held={persistence.held} onCopy={persistence.copyLink} />
         </div>
         <div
           data-testid="pane-preview"

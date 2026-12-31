@@ -60,7 +60,7 @@ export default function Home() {
     setFilter("all");
     setDraftKey("");
     queryClient.invalidateQueries({ queryKey: ["/api/screamsheets"] });
-    toast({ title: "Library unlocked", description: "Showing screamsheets saved with this GM key." });
+    toast({ title: "Library unlocked", description: "Showing handouts saved with this GM key." });
   };
 
   const lock = () => {
@@ -70,10 +70,10 @@ export default function Home() {
     queryClient.removeQueries({ queryKey: ["studio"] });
     queryClient.removeQueries({ queryKey: ["studio-file"] });
     queryClient.removeQueries({predicate:q=>String(q.queryKey[0]).startsWith("studio-")});
-    toast({ title: "Library locked", description: "Your GM key was cleared from this device." });
+    toast({ title: "Library locked", description: "Drafts, bookmarks and offline files stay on this device." });
   };
 
-  // Only fetch the library when a key is present, and scope it by ?owner=.
+  // Only fetch the library when a key is present. Keep it out of URLs.
   const { data, isLoading, isError, error, refetch } = useQuery<LibraryPage>({
     queryKey: ["/api/screamsheets", { owner: gmKey, page, filter }],
     enabled: hasKey,
@@ -173,7 +173,7 @@ export default function Home() {
               <KeyRound className="w-3.5 h-3.5" /> GM access key
             </div>
             <p className="text-sm text-muted-foreground max-w-xl mb-4">
-              Your saved screamsheets are private. Enter your secret GM key to load the sheets tied to it — players who open a shared link never see this library. Use the same key across devices to access the same sheets.
+              Use the same secret GM key on each device to open your private library. Anyone with a player link can read that handout unless you choose GM only or queue it for a reveal.
             </p>
             <form
               onSubmit={(e) => { e.preventDefault(); unlock(); }}
@@ -181,6 +181,7 @@ export default function Home() {
             >
               <Input
                 type="password"
+                aria-label="GM key"
                 value={draftKey}
                 onChange={(e) => setDraftKey(e.target.value)}
                 placeholder="Enter or create a GM key…"
@@ -192,7 +193,7 @@ export default function Home() {
               </Button>
             </form>
             <p className="text-xs text-muted-foreground/70 mt-3">
-              New here? Pick any key you'll remember — the sheets you save while it's set will be filed under it.
+              New here? Choose a long, unique key and save it in a password manager. Anyone with this key can edit your handouts. There is no reset option.
             </p>
           </div>
         ) : isLoading ? (

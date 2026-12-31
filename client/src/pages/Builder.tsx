@@ -114,6 +114,7 @@ export default function Builder() {
           onExport={exporter.doExport}
           isSaving={persistence.isSaving}
           isEditing={!!persistence.editingId}
+          held={persistence.held}
           onSave={persistence.save}
         />
       }
@@ -136,6 +137,7 @@ export default function Builder() {
           status={persistence.status}
           autosaveEnabled={persistence.autosaveEnabled}
           isEditing={!!persistence.editingId}
+          held={persistence.held}
           hasGmKey={persistence.hasGmKey}
           draftNote={persistence.draftNote}
           onRetry={persistence.retry}
@@ -181,7 +183,7 @@ export default function Builder() {
             onReorder={state.reorderBlock}
             onImage={state.setBlockImage}
           />
-          <ShareLinkPanel shareUrl={persistence.shareUrl} onCopy={persistence.copyLink} />
+          <ShareLinkPanel shareUrl={persistence.shareUrl} held={persistence.held} onCopy={persistence.copyLink} />
         </div>
         <div
           data-testid="pane-preview"

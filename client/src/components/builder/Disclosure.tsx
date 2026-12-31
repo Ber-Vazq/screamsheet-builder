@@ -139,7 +139,12 @@ export function Redactions({ item, apply }: Props) {
   const [open, set] = useState(false);
   return (
     <Dialog open={open} onOpenChange={set}>
-      <Button size="sm" variant="ghost" data-testid="open-redactions" onClick={() => set(true)}>
+      <Button
+        size="sm"
+        variant="ghost"
+        data-testid="open-redactions"
+        onClick={() => set(true)}
+      >
         <EyeOff size={16} className="mr-1" />
         Redactions
       </Button>

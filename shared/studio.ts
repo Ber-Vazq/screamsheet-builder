@@ -65,7 +65,11 @@ export type Entry = {
 };
 export type Revision = { id: string; label: string; stamp: number };
 // Short, optional text previews only. Never include image data on the dashboard.
-export type Recent = Summary & { modified: number; heading?:string; excerpt?:string };
+export type Recent = Summary & {
+  modified: number;
+  heading?: string;
+  excerpt?: string;
+};
 export type Workspace = {
   desk: Desk;
   version: number;

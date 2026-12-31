@@ -17,7 +17,7 @@ import { ArrowLeft, ArrowRight, Maximize, Minus, Plus } from "lucide-react";
 export default function Present() {
   const { id = "" } = useParams();
   const board = usePlayerItem(id, 3500);
-  const archive = board.error?null:archiveSheet(board.data);
+  const archive = board.error ? null : archiveSheet(board.data);
   const links =
     archive?.blocks.flatMap((b) =>
       b.type === "brief" && /^[\w-]+$/.test(b.text) ? [b.text] : [],

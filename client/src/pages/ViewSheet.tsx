@@ -80,9 +80,12 @@ export default function ViewSheet() {
   }}>{marked?"Remove bookmark":"Bookmark"}</Button>;
 
   useEffect(() => {
+    // A withdrawn handout should not leave its name in the player’s tab.
+    const original = document.title;
     if (sheet) document.title = `${sheet.branding.outlet || "Screamsheet"} // Screamsheet`;
     else if (thread) document.title = `${thread.headerTitle || "Messages"} // Screamsheet`;
     else if (email) document.title = `${email.subject || "Email"} // Screamsheet`;
+    return () => { document.title = original; };
   }, [sheet, thread, email]);
 
   const doExport = async (kind: "png" | "pdf") => {
@@ -109,7 +112,7 @@ export default function ViewSheet() {
       <ConfirmFlash flash={flash} />
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto max-w-5xl px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-          <div className="min-w-0 overflow-hidden"><BrandMark /></div>
+          <div className="min-w-0 flex-1"><BrandMark /></div>
           {artifact && !archive && (
             <div className="flex items-center gap-2 shrink-0">
               <Button aria-label="Download PNG" size="sm" variant="outline" disabled={exporting} onClick={() => doExport("png")} data-testid="button-view-png">
@@ -131,8 +134,8 @@ export default function ViewSheet() {
       >
         {view.kind === "loading" && <LoadingState />}
         {view.kind === "error" && <ErrorState reason={view.reason} retrying={isFetching} onRetry={() => refetch()} />}
-        {artifact&&<Delivery key={id} item={artifact} motion={settings.motion}/>}
-        {archive && <EvidenceArchive key={id} sheet={sheet} motion={settings.motion}>
+        {artifact&&<Delivery key={"delivery-" + id} item={artifact} motion={settings.motion}/>}
+        {archive && <EvidenceArchive key={"archive-" + id} sheet={sheet} motion={settings.motion}>
           {bookmarkButton}
           <ReaderSettings settings={settings} archive/>
         </EvidenceArchive>}
@@ -229,8 +232,8 @@ function LoadingState() {
 const ERROR_COPY: Record<LoadErrorKind | "unsupported", { code: string; title: string; body: string; retry: boolean }> = {
   notfound: {
     code: "404 // SIGNAL LOST",
-    title: "This link doesn't lead anywhere",
-    body: "The link may be mistyped, or the GM deleted it. Ask them for a fresh link.",
+    title: "Handout unavailable",
+    body: "If you're in a live session, refresh after the GM reveals the handout. Otherwise, check the link with your GM.",
     retry: false,
   },
   unreadable: {

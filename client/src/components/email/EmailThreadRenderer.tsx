@@ -102,6 +102,14 @@ function ClipIcon({ color }: { color: string }) {
 }
 
 function Message({ m, t, accent, threadSubject }: { m: EmailMessage; t: Theme; accent: string; threadSubject: string }) {
+  if (m.visibility === "sealed") {
+    return (
+      <div data-testid="email-message" data-msg-id={m.id}
+        style={{ background: t.card, border: t.cardBorder(accent), borderRadius: t.cardRadius, padding: "14px 16px", marginBottom: 10 }}>
+        <span style={{ color: t.text, fontSize: 14, fontWeight: 700 }}>REDACTED</span>
+      </div>
+    );
+  }
   const showSubject = m.subject.trim() && m.subject.trim() !== threadSubject.trim();
   const line: CSSProperties = { fontSize: 12, color: t.muted, marginTop: 2, wordBreak: "break-word" };
   return (

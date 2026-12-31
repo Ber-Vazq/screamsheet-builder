@@ -29,36 +29,30 @@ function Thumbnail({
       <div className="bg-white w-16 h-[82px] p-1 overflow-hidden" aria-hidden>
         <div className="mb-1 h-2" style={{ background: accent }} />
         <div style={{ columnCount: section.page.columns, columnGap: 3 }}>
-          {section.blocks
-            .slice(0, 12)
-            .map((b) =>
-              b.type === "image" && b.src ? (
-                <img
-                  className="mb-1 max-h-6 object-cover"
-                  key={b.id}
-                  alt=""
-                  src={b.src}
-                />
-              ) : (
-                <div
-                  key={b.id}
-                  className="mb-1"
-                  style={{
-                    height:
-                      b.type === "headline"
-                        ? 5
-                        : b.type === "paragraph"
-                          ? 15
-                          : 7,
-                    opacity: b.visibility ? 0.4 : 1,
-                    background:
-                      b.type === "headline"
-                        ? "#1d2836"
-                        : "repeating-linear-gradient(#8591a0 0 1px,transparent 1px 3px)",
-                  }}
-                />
-              ),
-            )}
+          {section.blocks.slice(0, 12).map((b) =>
+            b.type === "image" && b.src ? (
+              <img
+                className="mb-1 max-h-6 object-cover"
+                key={b.id}
+                alt=""
+                src={b.src}
+              />
+            ) : (
+              <div
+                key={b.id}
+                className="mb-1"
+                style={{
+                  height:
+                    b.type === "headline" ? 5 : b.type === "paragraph" ? 15 : 7,
+                  opacity: b.visibility ? 0.4 : 1,
+                  background:
+                    b.type === "headline"
+                      ? "#1d2836"
+                      : "repeating-linear-gradient(#8591a0 0 1px,transparent 1px 3px)",
+                }}
+              />
+            ),
+          )}
         </div>
       </div>
       {label}

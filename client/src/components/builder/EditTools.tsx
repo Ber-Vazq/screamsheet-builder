@@ -262,7 +262,7 @@ export default function EditTools({
             <select
               value={mode}
               className="h-9 border rounded-md bg-card px-2"
-              disabled={busy}
+              disabled={busy || !navigator.onLine}
               onChange={async (e) => {
                 const next = e.target.value as "private" | "public" | "queue";
                 if (
@@ -295,6 +295,7 @@ export default function EditTools({
           <input
             type="checkbox"
             checked={persistence.privateStart}
+            disabled={persistence.isSaving}
             onChange={(e) => persistence.setPrivateStart(e.target.checked)}
           />
           GM only until revealed
@@ -387,9 +388,7 @@ export default function EditTools({
                         onSelect={() => perform(() => navigation.focus(row.id))}
                       >
                         <span className="capitalize shrink-0">{title}</span>
-                        <span className="truncate ml-2">
-                          {detail}
-                        </span>
+                        <span className="truncate ml-2">{detail}</span>
                       </CommandItem>
                     );
                   })}

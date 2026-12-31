@@ -42,7 +42,18 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Router hook={useHashLocation}>
+        <Router
+          hook={useHashLocation}
+          aroundNav={(navigate, to, options) => {
+            // The default hash navigator moves ?edit= into location.search
+            // and retains it on subsequent routes. Keep document IDs local
+            // to their hash, including when starting a new handout offline.
+            if (/\?(edit|load)=/.test(to)) {
+              if (options?.replace) location.replace("#" + to);
+              else location.hash = to;
+            } else navigate(to, options);
+          }}
+        >
           <Suspense fallback={<p role="status" className="p-6">Loading workspace…</p>}><AppRouter /></Suspense>
         </Router>
         <Analytics />

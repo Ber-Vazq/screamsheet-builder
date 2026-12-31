@@ -6,7 +6,7 @@ import { Home as HomeIcon, FilePlus2 } from "lucide-react";
 export function BrandMark() {
   return (
     <Link href="/" data-testid="link-home">
-      <a className="flex items-center gap-2.5 group">
+      <a aria-label="Screamsheet" className="ss-brand flex items-center gap-2.5 group">
         {/* HUD reticle mark — monochrome line work on chrome */}
         <svg
           width="32"
@@ -188,10 +188,10 @@ export default function AppShell({
       </svg>
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto max-w-7xl px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-          <div className="min-w-0 shrink overflow-hidden">
+          <div className="min-w-0 flex-1">
             <BrandMark />
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 max-sm:[&_button]:px-2 max-sm:[&_button]:min-h-10">
             <NavActions />
             {actions}
           </div>
