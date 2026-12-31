@@ -114,8 +114,8 @@ export default function Home() {
             <ShieldCheck className="w-4 h-4" /> Your private library
           </h2>
           {hasKey && (
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1" role="group" aria-label="Filter library" data-testid="library-filters">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Filter library" data-testid="library-filters">
                 {FILTERS.map((f) => (
                   <button
                     key={f.id}

@@ -406,6 +406,20 @@
    of the dark app chrome. It is captured for PNG/PDF export.
    ============================================================ */
 @layer components {
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  @media (max-width: 640px) {
+    header button, [role="tab"], [data-testid="library-filters"] button {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
   .screamsheet.paper-handout {
     background: #fff9eb;
     color: #382411;

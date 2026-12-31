@@ -183,7 +183,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
 
   // --- local draft: write while dirty, clear when clean ---
   useEffect(() => {
-    if (baseHash === null || draftOffer) return; // loading, or a draft the user hasn't decided on yet
+    if (baseHash === null || draftOffer || (!sourceId && current.template !== templateId)) return;
     if (!dirty) {
       clearDraft(key);
       setDraftNote(null);
@@ -239,6 +239,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
       setShareUrl(shareUrlFor(id));
       // After a create, switch into edit mode so later saves overwrite it.
       if (mode === "create") setEditingId(id);
+      setDraftOffer(null);
       if (auto) return; // autosave: inline status only, no toast
       onSavedRef.current?.(mode);
       const updated = mode === "update";

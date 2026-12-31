@@ -15,18 +15,18 @@ export default function BuilderToolbar({
 }) {
   return (
     <>
-      <Button size="sm" variant="outline" disabled={exporting} onClick={() => onExport("png")} data-testid="button-export-png">
+      <Button aria-label="Download PNG" size="sm" variant="outline" disabled={exporting} onClick={() => onExport("png")} data-testid="button-export-png">
         <Download className="w-4 h-4 sm:mr-1" /> <span className="hidden sm:inline">PNG</span>
       </Button>
-      <Button size="sm" variant="outline" disabled={exporting} onClick={() => onExport("pdf")} data-testid="button-export-pdf">
+      <Button aria-label="Download PDF" size="sm" variant="outline" disabled={exporting} onClick={() => onExport("pdf")} data-testid="button-export-pdf">
         <FileText className="w-4 h-4 sm:mr-1" /> <span className="hidden sm:inline">PDF</span>
       </Button>
       {isEditing && (
-        <Button size="sm" variant="outline" disabled={isSaving} onClick={() => onSave("create")} data-testid="button-save-copy">
+        <Button aria-label="Save as copy" size="sm" variant="outline" disabled={isSaving} onClick={() => onSave("create")} data-testid="button-save-copy">
           <Copy className="w-4 h-4 sm:mr-1" /> <span className="hidden sm:inline">Save as copy</span>
         </Button>
       )}
-      <Button size="sm" disabled={isSaving} onClick={() => onSave(isEditing ? "update" : "create")} data-testid="button-save">
+      <Button size="sm" aria-label={isEditing ? "Save changes" : "Save and share"} disabled={isSaving} onClick={() => onSave(isEditing ? "update" : "create")} data-testid="button-save">
         <Save className="w-4 h-4 sm:mr-1" />{" "}
         <span className="hidden sm:inline">{isSaving ? "Saving..." : isEditing ? "Save changes" : "Save & share"}</span>
         <span className="sm:hidden">{isSaving ? "..." : "Save"}</span>

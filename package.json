@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "tsx script/check-artifacts.ts && tsx script/check-phase6.ts && tsx script/check-phase7.ts && tsx script/check-phase8.ts && tsx script/check-phase9.ts",
+    "test": "tsx script/check-artifacts.ts && tsx script/check-phase6.ts && tsx script/check-phase7.ts && tsx script/check-phase8.ts && tsx script/check-phase9.ts && tsx script/check-settings.ts",
     "benchmark": "python script/benchmark.py",
     "dev": "NODE_ENV=development tsx server/index.ts",
     "build": "tsx script/build.ts",

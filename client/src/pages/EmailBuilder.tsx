@@ -25,7 +25,7 @@ type MobileTab = "edit" | "preview";
 export default function EmailBuilder() {
   const params = useParams();
   const search = useSearch();
-  const tpl = getEmailTemplate(params.template);
+  const tpl = getEmailTemplate(params.template?.split("?")[0]);
   const { editId, loadId } = readSourceParams(search);
 
   const state = useEmailThreadState(tpl);

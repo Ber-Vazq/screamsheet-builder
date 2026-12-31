@@ -24,7 +24,7 @@ type MobileTab = "edit" | "preview";
 export default function TextBuilder() {
   const params = useParams();
   const search = useSearch();
-  const tpl = getTextTemplate(params.template);
+  const tpl = getTextTemplate(params.template?.split("?")[0]);
   const { editId, loadId } = readSourceParams(search);
 
   const state = useTextThreadState(tpl);
