@@ -1,5 +1,6 @@
 import { useCallback, useState, useEffect } from "react";
 import { useEditHistory } from "./useEditHistory";
+import { splitProse } from "@shared/publicHandout";
 import { nanoid } from "nanoid";
 import type { Block, Branding, SheetSettings } from "@shared/schema";
 import type { SheetArtifact } from "@shared/artifact";
@@ -81,8 +82,7 @@ export function useSheetState(tpl: TemplateDef) {
 
   /** Parse the category input, cap at 8, keep the active tab valid. */
   const commitCategories = useCallback(() => {
-    const cats = categoryRaw
-      .split(",")
+    const cats = splitProse(categoryRaw,",")
       .map((s) => s.trim().toUpperCase())
       .filter(Boolean)
       .slice(0, MAX_CATEGORIES);

@@ -40,6 +40,17 @@ try{
  await run("cue",{id:null,board:"index"});
  assert.equal((await run("open")).stages.a,undefined);
  assert.equal((await pg.query<any>("select blocks from screamsheets where id='index'")).rows[0].blocks.length,1);
+ await run("cue",release);
+ await run("stage",{id:"a",mode:"private"});
+ const board=async()=>(await pg.query<any>("select blocks,settings from screamsheets where id='index'")).rows[0];
+ assert.equal((await board()).blocks[0].visibility,"hidden");
+ assert(!(await board()).settings.onStage);
+ await assert.rejects(run("cue",release));
+ await run("release",{...release,group:"Night 2",heading:"Public edition"});
+ assert.equal((await board()).blocks.length,1);
+ assert.equal((await board()).blocks[0].heading,"Public edition");
+ assert.equal((await board()).blocks[0].group,"Night 2");
+ assert.equal((await board()).blocks[0].visibility,undefined);
  await run("checkpoint",{id:"a",label:"Before"});
  await pg.exec("do $$ begin for i in 1..25 loop update screamsheets set title=i::text,updated_at=i+10 where id='a'; end loop;end $$;");
  const versions=await run("history",{id:"a"});

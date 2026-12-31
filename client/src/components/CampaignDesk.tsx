@@ -35,6 +35,7 @@ import {
 } from "./ui/dialog";
 import ShareCode from "./ShareCode";
 import HandoutReader from "./HandoutReader";
+import { Reveals } from "./builder/Disclosure";
 import { apiRequest } from "@/lib/queryClient";
 import {
   useLibrary,
@@ -44,6 +45,8 @@ import {
   ownerRead,
   library,
   invalidate,
+  cacheHandout,
+  gmHeaders,
   errorText,
   problem,
 } from "@/lib/workspace";
@@ -151,12 +154,34 @@ function GmPreview({ id, close }: { id: string; close: () => void }) {
   const { owner } = useWorkspace();
   const [player, toggle] = useState(false);
   const [image, expand] = useState("");
-  const { data, error } = useQuery({
+  const [busy,wait]=useState(false);
+  const [status,tell]=useState("");
+  const { data, error, refetch, isFetching } = useQuery({
     queryKey: ["studio-preview", owner, id],
     queryFn: () => ownerRead(id, owner),
     networkMode: "always",
     staleTime: 0,
+    gcTime: 0,
   });
+  async function publish(item:Artifact) {
+    if(busy||!data||!navigator.onLine)return;
+    wait(true);
+    tell("Saving reveal…");
+    try{
+      const res=await apiRequest("PUT",library+"/"+encodeURIComponent(id),{
+        ...buildWritePayload(item,item.version===0?"legacy":"v1"),
+        expectedAt:data.updatedAt??data.createdAt
+      },gmHeaders(owner));
+      const saved:Artifact=await res.json();
+      await cacheHandout(owner,saved).catch(problem);
+      await invalidate(owner);
+      tell("Reveal saved. Players with access will see the update shortly.");
+    }catch{
+      tell("Could not save the reveal. Check the latest handout before trying again.");
+    }finally{
+      await refetch();wait(false);
+    }
+  }
   return (
     <Dialog
       open
@@ -167,8 +192,8 @@ function GmPreview({ id, close }: { id: string; close: () => void }) {
       <DialogContent className="max-w-3xl max-h-[90dvh] overflow-auto">
         <DialogTitle>GM preview</DialogTitle>
         <DialogDescription>
-          This preview never changes access or the projector. Switch to the
-          player copy to check your redactions.
+          Switch to the player copy to check your redactions. Viewing this
+          preview does not change who has access.
         </DialogDescription>
         {error ? (
           <p role="alert">Preview unavailable. Refresh your library.</p>
@@ -190,6 +215,8 @@ function GmPreview({ id, close }: { id: string; close: () => void }) {
                 Edit handout
               </a>
             </div>
+            {status&&<p role="status" className="text-sm">{status}</p>}
+            {!player&&!image&&<Reveals item={data} apply={publish} live busy={busy||isFetching||!navigator.onLine}/>}
             {image ? (
               <button onClick={() => expand("")}>
                 Close image
@@ -245,6 +272,7 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
     [busy, wait] = useState(false),
     [error, warn] = useState("");
   const [group, setGroup] = useState(""),
+    [heading, setHeading] = useState(""),
     [scope, toggle] = useState(live);
   const [legacy, offer] = useState<Record<string, LocalTag>>({});
   const sensors = useSensors(
@@ -318,9 +346,9 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
     };
   }, [ids, loading, desk.tags]);
   useEffect(() => {
-    setGroup("");
+    setGroup("");setHeading("");
     filter("");
-  }, [campaign?.id]);
+  }, [campaign?.id,board]);
   async function act(fn: () => Promise<unknown>) {
     if (busy) return;
     wait(true);
@@ -340,7 +368,7 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
     ).catch(problem);
   const command = async (cmd: StudioCommand) => {
     await studio(cmd, owner);
-    if (cmd.action === "release" || cmd.action === "cue")
+    if (board&&(cmd.action === "release" || cmd.action === "cue" || cmd.action==="stage"))
       await archive.refetch();
     if (cmd.action !== "cue") await reload();
   };
@@ -355,7 +383,8 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
     });
   const reveal = (id: string) =>
     act(async () => {
-      await command({ action: "release", id, board, group: group.trim() });
+      await command({ action: "release", id, board, group: group.trim(),heading:heading.trim() });
+      setHeading("");
       if (desk.order.includes(id))
         await modifyDesk((d) => ({
           ...d,
@@ -601,6 +630,10 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
               onChange={(e) => setGroup(e.target.value)}
             />
           </label>
+          <label className="w-full max-w-sm">
+            Public title for the next reveal (optional)
+            <Input value={heading} maxLength={180} className="mt-1" placeholder="Otherwise numbered automatically" onChange={e=>setHeading(e.target.value)}/>
+          </label>
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
@@ -748,7 +781,8 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
                           : "Earlier release"}
                       </p>
                     </div>
-                    {x && stages[x.id] == null ? (
+                    {x && stages[x.id] == null && !b.visibility && previewButton(x)}
+                    {x && stages[x.id] == null && !b.visibility ? (
                       <Button
                         disabled={disabled || !ready}
                         size="sm"

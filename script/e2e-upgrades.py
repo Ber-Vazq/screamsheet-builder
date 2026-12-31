@@ -117,7 +117,8 @@ def exercise(browser):
     backup = page.evaluate("id=>localStorage.getItem('screamsheet:draft:'+id)", new_id)
     assert json.loads(backup)["sheet"]["title"] == "Newer unsent edit"
     expect(page.get_by_test_id("save-status")).to_have_attribute("data-status", "saved")
-    assert page.request.get(BASE+"api/screamsheets/"+new_id).json()["title"] == "Newer unsent edit"
+    assert page.request.get(BASE+"api/screamsheets/"+new_id,headers={"X-GM-Key":owner}).json()["title"] == "Newer unsent edit"
+    assert "Newer unsent edit" not in page.request.get(BASE+"api/screamsheets/"+new_id).text()
     print("PASS: edit URL retains template, slow create preserves later changes through autosave")
     page.goto(BASE+"#/s/legacy001")
     expect(reader).to_contain_text("LEGACY HEADLINE")

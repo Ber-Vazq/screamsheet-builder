@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
-import { storage, listSummaries } from "./storage";
+import { storage, listSummaries,sqlite } from "./storage";
 import { studio, StudioError } from "./studio";
 import { studioCommand } from "@shared/studio";
 import { withheld,ownerHeader,publicHandout } from "@shared/publicHandout";
@@ -117,6 +117,12 @@ export async function registerRoutes(
 
   // Read a shared screamsheet by id (public; owner key is stripped from response)
   app.get("/api/screamsheets/:id", async (req, res) => {
+    res.set("Cache-Control","private, no-store");
+    if(req.query.watch==="1"){
+      const row=sqlite.prepare("SELECT coalesce(updated_at,created_at) AS stamp FROM screamsheets WHERE id=? AND embargo IS NULL AND trashed_at IS NULL").get(req.params.id);
+      if(!row)return res.status(404).json({error:"Not found"});
+      return res.json(row);
+    }
     const sheet = await storage.getScreamsheet(req.params.id);
     const owner=ownerHeader(req.get("X-GM-Key"));
     if (!sheet||withheld(sheet,owner)) return res.status(404).json({ error: "Not found" });
@@ -131,6 +137,7 @@ export async function registerRoutes(
 
   // List ONLY the sheets owned by the GM key in ?owner=. No key -> empty list.
   app.get("/api/screamsheets", async (req, res) => {
+    res.set("Cache-Control","private, no-store");
     const owner = ownerHeader(req.get("X-GM-Key"))||String(req.query.owner ?? "").trim();
     if (req.query.summary === "1") {
       res.set("Cache-Control", "private, no-store").json(listSummaries(owner, req.query.page, req.query.kind));

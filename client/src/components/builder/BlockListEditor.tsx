@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Block } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import BlockEditorRow from "./BlockEditorRow";
+import { VisibilitySelect } from "./Disclosure";
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors,
   type DragEndEvent,
@@ -86,7 +87,8 @@ export default function BlockListEditor({
                             onSelect("");
                             fold(ids=>open?[...ids.filter(id=>id!==b.id),b.id]:ids.filter(id=>id!==b.id));
                           }}
-                          actions={<div className="flex flex-wrap gap-3 pt-2 text-sm text-primary">
+                          actions={<div className="flex flex-wrap gap-3 items-center pt-2 text-sm text-primary">
+                            <VisibilitySelect name={"Block "+(i+1)} value={b.visibility} update={visibility=>onUpdate(b.id,{visibility})} />
                             <button type="button" onClick={()=>onSelect(onAdd(b.type,i+1,b))}>Duplicate</button>
                             {pageIds.length<40&&<button onClick={()=>onPage(b.id)} type="button">Page break before</button>}
                             {pageIds.length>1&&<select className="bg-card max-w-full" aria-label={"Move block "+(i+1)+" to page"} value={b.page||pageIds[0]}

@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams } from "wouter";
-import { useQuery } from "@tanstack/react-query";
-import type { Artifact } from "@shared/artifact";
+import { usePlayerItem } from "@/hooks/usePlayerItem";
 import { archiveSheet } from "@shared/publicHandout";
 import { Button } from "@/components/ui/button";
 import SheetRenderer from "@/components/SheetRenderer";
@@ -15,16 +14,6 @@ import { ArrowLeft, ArrowRight, Maximize, Minus, Plus } from "lucide-react";
 
 // This route deliberately has no GM dependencies, even in a second tab on
 // the same device. Only public archive items may be selected or projected.
-function usePlayerItem(id: string, interval: number) {
-  return useQuery<Artifact>({
-    queryKey: ["/api/screamsheets", id],
-    enabled: !!id,
-    refetchInterval: interval,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: "always",
-    retry: false,
-  });
-}
 export default function Present() {
   const { id = "" } = useParams();
   const board = usePlayerItem(id, 3500);

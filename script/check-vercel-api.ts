@@ -54,7 +54,7 @@ let rows: any[] = [];
   };
   return q;
 };
-const call = async (h: any, query: any, method = "GET", body?: any) => {
+const call = async (h: any, query: any, method = "GET", body?: any, owner?:string) => {
   let status = 0, out: any;
   const headers: Record<string, string> = {};
   const res: any = {
@@ -63,7 +63,7 @@ const call = async (h: any, query: any, method = "GET", body?: any) => {
     send: (b: any) => { out = b; return res; },
     setHeader(k: string, v: string) { headers[k.toLowerCase()] = v; },
   };
-  await h({ method, query, body, headers: { host: "screamsheet.vercel.app", "x-forwarded-proto": "https" } }, res);
+  await h({ method, query, body, headers: { host: "screamsheet.vercel.app", "x-forwarded-proto": "https", "x-gm-key":owner?encodeURIComponent(owner):undefined } }, res);
   return { status, body: out, headers };
 };
 
@@ -295,4 +295,26 @@ assert.deepEqual(mixed.body.map((x: any) => [x.id, x.version]), [["b", 1], ["c",
   assert.equal(e.status, 403);
 }
 
-console.log("Vercel API checks passed (incl. Phase 5 write path, Phase 7 share page, Phase 8 text threads, Phase 9 email threads)");
+{
+  rows=[{...v1,id:"case1",title:"PRIVATE TITLE",blocks:[
+    {id:"a",type:"headline",text:"Public [[PRIVATE TEXT]]",size:"lead"},
+    {id:"b",type:"paragraph",visibility:"hidden",text:"PRIVATE FOOTNOTE"},
+    {id:"c",type:"paragraph",visibility:"sealed",text:"PRIVATE CLUE"}
+  ]}];
+  const url={id:"case1"};
+  const player=await call(one,url);
+  assert(!JSON.stringify(player.body).includes("PRIVATE"));
+  assert.equal(player.body.blocks.length,2);
+  assert.match(player.headers["cache-control"],/no-store/);
+  assert(!JSON.stringify((await call(sharePage,url)).body).includes("PRIVATE"));
+  assert.equal((await call(one,url,"GET",undefined,"gm")).body.title,"PRIVATE TITLE");
+  assert.deepEqual((await call(one,{...url,watch:"1"})).body,{stamp:1});
+  rows[0].embargo=1;
+  assert.equal((await call(one,url)).status,404);
+  assert.equal((await call(one,url,"GET",undefined,"gm")).status,200);
+  assert.equal((await call(sharePage,url)).status,404);
+  assert.equal((await call(one,{...url,watch:"1"})).status,404);
+  rows[0].trashed_at=2;
+  assert.equal((await call(one,url,"GET",undefined,"gm")).status,404);
+}
+console.log("Vercel API checks passed (legacy, threads, redactions, watch, sharing and holds)");

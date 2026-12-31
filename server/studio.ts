@@ -15,6 +15,18 @@ sql.exec(`
    id TEXT PRIMARY KEY,owner_key TEXT NOT NULL, sheet_id TEXT NOT NULL,
    stamp INTEGER NOT NULL,label TEXT NOT NULL, snapshot TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS studio_history ON studio_revisions(owner_key,sheet_id,stamp DESC);
+ CREATE INDEX IF NOT EXISTS studio_recent ON screamsheets(owner_key,coalesce(updated_at,created_at) DESC) WHERE trashed_at IS NULL;
+ CREATE TRIGGER IF NOT EXISTS withdraw_handout AFTER UPDATE OF embargo,trashed_at ON screamsheets
+ WHEN new.template!='session-index' AND new.owner_key IS NOT NULL AND old.embargo IS NULL AND (new.embargo IS NOT NULL OR new.trashed_at IS NOT NULL)
+ BEGIN
+   UPDATE screamsheets SET
+     blocks=(SELECT json_group_array(json(CASE WHEN m.value->>'type'='brief' AND m.value->>'text'=new.id
+       THEN json_set(m.value,'$.visibility','hidden') ELSE m.value END)) FROM json_each(blocks) m),
+     settings=CASE WHEN settings->>'onStage'=new.id THEN json_remove(settings,'$.onStage') ELSE settings END,
+     updated_at=max(coalesce(updated_at,created_at)+1,cast(unixepoch('subsec')*1000 as integer))
+   WHERE template='session-index' AND owner_key=new.owner_key AND json_valid(blocks) AND json_valid(settings)
+     AND EXISTS(SELECT 1 FROM json_each(blocks) b WHERE b.value->>'type'='brief' AND b.value->>'text'=new.id);
+ END;
  CREATE TRIGGER IF NOT EXISTS keep_handout_revision BEFORE UPDATE OF title,template,settings,branding,blocks ON screamsheets
  WHEN old.owner_key IS NOT NULL AND old.template!='session-index'
  AND (old.title!=new.title OR old.template!=new.template OR old.settings!=new.settings OR old.branding!=new.branding OR old.blocks!=new.blocks)
@@ -91,15 +103,20 @@ function operate(owner:string,c:StudioCommand){
       if(archiveRow.embargo!=null)return missing();
       const archive=deserializeStoredRecord(archiveRow);
       if(archive.type!=="sheet"||archive.template!=="session-index")return missing();
-      const listed=archive.blocks.some(b=>b.type==="brief"&&b.text===c.id);
+      const listed=archive.blocks.some(b=>b.type==="brief"&&b.text===c.id&&!b.visibility);
       if(c.action==="release"){
         const next=row(c.id);
         if(next.template==="session-index")return missing();
         sql.prepare("UPDATE screamsheets SET embargo=NULL WHERE id=? AND owner_key=?").run(c.id,owner);
-        if(!listed)archive.blocks.push({id:c.id,type:"brief",heading:"Handout "+(archive.blocks.length+1),text:c.id,releasedAt:now,format:String(next.artifact_type||"sheet"),group:c.group||""});
+        if(!listed){
+          const old=archive.blocks.findIndex(b=>b.type==="brief"&&b.text===c.id);
+          const previous=old<0?undefined:archive.blocks.splice(old,1)[0];
+          const name=previous?.type==="brief"?previous.heading:"Handout "+(archive.blocks.length+1);
+          archive.blocks.push({id:c.id,type:"brief",heading:c.heading||name,text:c.id,releasedAt:now,format:String(next.artifact_type||"sheet"),group:c.group||""});
+        }
       }else if(c.id && (!listed||row(c.id).embargo!=null))return missing();
       archive.settings.onStage=c.id;
-      sql.prepare("UPDATE screamsheets SET blocks=?,settings=?,updated_at=? WHERE id=? AND owner_key=?").run(JSON.stringify(archive.blocks),JSON.stringify(archive.settings),now,c.board,owner);
+      sql.prepare("UPDATE screamsheets SET blocks=?,settings=?,updated_at=max(?,coalesce(updated_at,created_at)+1) WHERE id=? AND owner_key=?").run(JSON.stringify(archive.blocks),JSON.stringify(archive.settings),now,c.board,owner);
       return done;
     }
   }

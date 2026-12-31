@@ -44,13 +44,13 @@ export default function Builder() {
     tpl, editId, loadId, state,
     onSaved: (mode) => show(mode === "create" ? "Link ready" : "Changes saved", mode === "create" ? "Share it with your players" : "Same link, new content"),
   });
-  const exporter = useSheetExport(sheet.title, (kind) => show(kind === "png" ? "PNG exported" : "PDF exported", "Check your downloads"));
+  const player=useMemo(()=>publicHandout(sheet),[sheet]);
+  const exporter = useSheetExport(player.title, (kind) => show(kind === "png" ? "PNG exported" : "PDF exported", "Check your downloads"));
   const [tab, setTab] = useState<MobileTab>("edit");
   const [selected,select] = useState("");
   const [current,pick]=useState("");
   const [guides,guide]=useState(false);
   const parts=useMemo(()=>sections(sheet),[sheet]);
-  const player=useMemo(()=>publicHandout(sheet),[sheet]);
   const index=Math.max(0,parts.findIndex(s=>s.page.id===current));
   const active=parts[index];
   const offset=parts.slice(0,index).reduce((sum,s)=>sum+s.blocks.length,0);

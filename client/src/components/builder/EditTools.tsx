@@ -20,6 +20,7 @@ import { variables } from "@shared/studio";
 import type { Artifact } from "@shared/artifact";
 import { useToast } from "@/hooks/use-toast";
 import { Versions } from "./Versions";
+import { Redactions } from "./Disclosure";
 
 export default function EditTools({
   item,
@@ -158,6 +159,7 @@ export default function EditTools({
       <Button size="sm" variant="ghost" onClick={launch}>
         Tools <kbd className="hidden sm:inline ml-2 text-xs">Ctrl K</kbd>
       </Button>
+      <Redactions item={item} apply={persistence.applyContent}/>
       {owner && editId && !editId.startsWith("local_") && (
         <>
           <Versions

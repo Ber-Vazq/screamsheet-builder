@@ -24,6 +24,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // GET /api/screamsheets/:id -> read a shared screamsheet
   if (req.method === "GET") {
+    if(req.query.watch==="1"){
+      const {data,error}=await supabase.from(TABLE).select("created_at,updated_at,embargo,trashed_at").eq("id",id).maybeSingle();
+      if(error)return res.status(503).json({error:"Unable to check handout."});
+      if(!data||withheld(data))return res.status(404).json({error:"Not found"});
+      return res.status(200).json({stamp:data.updated_at??data.created_at});
+    }
     const { data, error } = await supabase
       .from(TABLE)
       .select("*")

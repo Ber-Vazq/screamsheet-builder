@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo,useState } from "react";
+import { publicHandout } from "@shared/publicHandout";
 import { useParams, useSearch } from "wouter";
 import AppShell from "@/components/AppShell";
 import { getTextTemplate } from "@/lib/textTemplates";
@@ -45,7 +46,8 @@ export default function TextBuilder() {
     adapter, editId, loadId,
     onSaved: (mode) => show(mode === "create" ? "Link ready" : "Changes saved", mode === "create" ? "Share it with your players" : "Same link, new content"),
   });
-  const exporter = useSheetExport(thread.title, (kind) => show(kind === "png" ? "PNG exported" : "PDF exported", "Check your downloads"));
+  const player=useMemo(()=>publicHandout(thread),[thread]);
+  const exporter = useSheetExport(player.title, (kind) => show(kind === "png" ? "PNG exported" : "PDF exported", "Check your downloads"));
   const [tab, setTab] = useState<MobileTab>("edit");
 
   const tabBtn = (t: MobileTab, label: string, Icon: typeof Pencil) => (
@@ -109,7 +111,7 @@ export default function TextBuilder() {
             <div className="text-xs uppercase tracking-widest text-muted-foreground mb-2">Preview</div>
             <div className="flex justify-center overflow-x-auto">
               <div style={{ width: PHONE_WIDTH }} className="shrink-0 shadow-[0_0_0_1px_hsl(var(--border)),0_18px_48px_rgba(0,0,0,0.45)]">
-                <TextThreadRenderer thread={thread} ref={exporter.sheetRef} />
+                <TextThreadRenderer thread={player} ref={exporter.sheetRef} />
               </div>
             </div>
             <ParodyDisclaimer compact className="mt-3" />

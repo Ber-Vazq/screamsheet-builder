@@ -18,6 +18,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, ChevronUp, Copy, GripVertical, Info, Plus, Trash2, UserPlus } from "lucide-react";
 import type { DragHandleProps } from "@/components/builder/BlockListEditor";
+import { VisibilitySelect } from "@/components/builder/Disclosure";
 
 const STATUS_OPTIONS: { value: TextMessage["status"]; label: string }[] = [
   { value: "none", label: "No status" },
@@ -235,6 +236,7 @@ function MessageRow({
         </div>
       </div>
 
+      <VisibilitySelect name={"Message "+(index+1)} value={m.visibility} update={visibility=>state.updateMessage(m.id,{visibility})}/>
       {m.kind === "image" ? (
         <div className="flex items-center gap-2">
           <input

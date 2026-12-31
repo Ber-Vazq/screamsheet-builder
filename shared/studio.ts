@@ -125,6 +125,7 @@ export const studioCommand = z.discriminatedUnion("action", [
     id: key,
     board: key,
     group: label.optional(),
+    heading: label.optional(),
   }),
   z.object({ action: z.literal("cue"), id: key.nullable(), board: key }),
 ]);

@@ -39,6 +39,27 @@ drop trigger if exists keep_handout_revision on public.screamsheets;
 create trigger keep_handout_revision before update of title,template,branding,settings,blocks on public.screamsheets
   for each row execute function public.keep_handout_revision();
 
+-- Withdraw old links from the public board without erasing the GM's record.
+create or replace function public.withdraw_handout() returns trigger
+language plpgsql security invoker set search_path=pg_catalog,public as $$
+begin
+ update public.screamsheets s set
+   blocks=(select jsonb_agg(case when b->>'type'='brief' and b->>'text'=new.id
+     then b||'{"visibility":"hidden"}'::jsonb else b end order by n)
+     from jsonb_array_elements(s.blocks) with ordinality t(b,n)),
+   settings=case when settings->>'onStage'=new.id then settings-'onStage' else settings end,
+   updated_at=greatest(coalesce(updated_at,created_at)+1, floor(extract(epoch from clock_timestamp())*1000)::bigint)
+ where s.owner_key=new.owner_key and s.template='session-index'
+   and s.blocks @> jsonb_build_array(jsonb_build_object('type','brief','text',new.id));
+ return new;
+end $$;
+revoke all on function public.withdraw_handout() from public,anon,authenticated;
+grant execute on function public.withdraw_handout() to service_role;
+drop trigger if exists withdraw_handout on public.screamsheets;
+create trigger withdraw_handout after update of embargo,trashed_at on public.screamsheets
+ for each row when (new.template<>'session-index' and new.owner_key is not null and old.embargo is null
+   and (new.embargo is not null or new.trashed_at is not null)) execute function public.withdraw_handout();
+
 create or replace function public.studio_command(p_owner text,p_cmd jsonb) returns jsonb
 language plpgsql security invoker set search_path=pg_catalog,public as $$
 declare
@@ -108,7 +129,7 @@ begin
    -- cannot make an unlisted handout public or lose a concurrent reveal.
    select * into strict board from public.screamsheets where id=p_cmd->>'board'
       and owner_key=p_owner and template='session-index' and trashed_at is null and embargo is null for update;
-   select exists(select from jsonb_array_elements(board.blocks) b where b->>'type'='brief' and b->>'text'=doc) into listed;
+   select exists(select from jsonb_array_elements(board.blocks) b where b->>'type'='brief' and b->>'text'=doc and b->>'visibility' is null) into listed;
    if doc is not null then
      select * into strict item from public.screamsheets where id=doc and owner_key=p_owner
        and template!='session-index' and trashed_at is null for update;
@@ -117,12 +138,16 @@ begin
      if doc is null then raise no_data_found; end if;
      update public.screamsheets set embargo=null where owner_key=p_owner and id=doc;
      if not listed then
+       select b into val from jsonb_array_elements(board.blocks) b where b->>'type'='brief' and b->>'text'=doc limit 1;
+       if val is not null then
+         board.blocks:=(select coalesce(jsonb_agg(b order by n),'[]'::jsonb) from jsonb_array_elements(board.blocks) with ordinality t(b,n) where b<>val);
+       end if;
        board.blocks:=board.blocks || jsonb_build_array(jsonb_build_object('type','brief','id',doc,
-         'text',doc,'heading','Handout '||(jsonb_array_length(board.blocks)+1)::text,'releasedAt',ts,
+         'text',doc,'heading',coalesce(nullif(p_cmd->>'heading',''),val->>'heading','Handout '||(jsonb_array_length(board.blocks)+1)::text),'releasedAt',ts,
          'format',coalesce(item.artifact_type,'sheet'),'group',coalesce(p_cmd->>'group','')));
      end if;
    elsif doc is not null and (not listed or item.embargo is not null) then raise no_data_found; end if;
-   update public.screamsheets set blocks=board.blocks,settings=board.settings||jsonb_build_object('onStage',doc),updated_at=ts
+   update public.screamsheets set blocks=board.blocks,settings=board.settings||jsonb_build_object('onStage',doc),updated_at=greatest(ts,coalesce(board.updated_at,board.created_at)+1)
      where id=board.id and owner_key=p_owner;
  else raise exception 'invalid action';
  end case;
