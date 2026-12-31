@@ -7,6 +7,7 @@ import TextThreadRenderer, { PHONE_WIDTH } from "@/components/text/TextThreadRen
 import EmailThreadRenderer, { EMAIL_WIDTH } from "@/components/email/EmailThreadRenderer";
 import { exportPng, exportPdf } from "@/lib/exportSheet";
 import { Button } from "@/components/ui/button";
+import HandoutReader from "@/components/HandoutReader";
 import { BrandMark } from "@/components/AppShell";
 import { Download, FileText, ArrowLeft, RotateCw } from "lucide-react";
 import { classifyLoadError, type LoadErrorKind } from "@/lib/loadError";
@@ -36,6 +37,8 @@ export default function ViewSheet() {
   // shareable link is fully readable on mobile without horizontal scroll.
   const fitRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const [choice, setChoice] = useState<{id:string; read:boolean}>();
+  const reading = choice?.id === id ? choice.read : scale < 0.7;
   const [sheetHeight, setSheetHeight] = useState<number | null>(null);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery<Artifact>({
@@ -68,6 +71,8 @@ export default function ViewSheet() {
       if (kind === "png") await exportPng(ref.current, artifact.title);
       else await exportPdf(ref.current, artifact.title);
       show(kind === "png" ? "PNG exported" : "PDF exported", "Check your downloads");
+    } catch {
+      show("Export failed", "Check your connection and try again");
     } finally {
       setExporting(false);
     }
@@ -85,10 +90,10 @@ export default function ViewSheet() {
           <div className="min-w-0 overflow-hidden"><BrandMark /></div>
           {artifact && (
             <div className="flex items-center gap-2 shrink-0">
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => doExport("png")} data-testid="button-view-png">
+              <Button aria-label="Download PNG" size="sm" variant="outline" disabled={exporting} onClick={() => doExport("png")} data-testid="button-view-png">
                 <Download className="w-4 h-4 sm:mr-1" /> <span className="hidden sm:inline">PNG</span>
               </Button>
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => doExport("pdf")} data-testid="button-view-pdf">
+              <Button aria-label="Download PDF" size="sm" variant="outline" disabled={exporting} onClick={() => doExport("pdf")} data-testid="button-view-pdf">
                 <FileText className="w-4 h-4 sm:mr-1" /> <span className="hidden sm:inline">PDF</span>
               </Button>
             </div>
@@ -104,6 +109,13 @@ export default function ViewSheet() {
       >
         {view.kind === "loading" && <LoadingState />}
         {view.kind === "error" && <ErrorState reason={view.reason} retrying={isFetching} onRetry={() => refetch()} />}
+        {artifact && <div role="group" aria-label="Reading mode" className="flex justify-center gap-2 mb-4">
+          {[true,false].map(read => <Button key={String(read)} className="min-h-11" aria-pressed={reading === read}
+            variant={reading === read ? "default" : "outline"} onClick={() => setChoice({id,read})}>{read ? "Read" : "Original"}</Button>)}
+          {exporting && <span role="status" className="self-center">Exporting…</span>}
+        </div>}
+        {artifact && reading && <HandoutReader item={artifact} />}
+        <div aria-hidden={reading} className={reading ? "absolute inset-x-3 top-0 sm:inset-x-4 pointer-events-none overflow-hidden h-0" : "overflow-hidden"}>
         {sheet && (
           <SheetFit
             width={SHEET_WIDTH}
@@ -146,6 +158,7 @@ export default function ViewSheet() {
             </div>
           </SheetFit>
         )}
+        </div>
       </main>
 
       <footer className="relative z-10 border-t border-border/60 bg-background/70 backdrop-blur" data-testid="view-footer">

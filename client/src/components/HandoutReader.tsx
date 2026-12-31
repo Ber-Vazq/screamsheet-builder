@@ -1,0 +1,55 @@
+import type { Artifact } from "@shared/artifact";
+import type { Block, TwoColumnSlot } from "@shared/schema";
+
+function Slot({ value }: { value: TwoColumnSlot }) {
+  if (value.kind === "text") return <p>{value.content}</p>;
+  return <figure>
+    {value.src && <img loading="lazy" className="max-w-full" src={value.src} alt={value.caption || "Handout image"} />}
+    {value.caption && <figcaption className="text-base text-muted-foreground">{value.caption}</figcaption>}
+  </figure>;
+}
+
+function Section({ block: b }: { block: Block }) {
+  switch (b.type) {
+    case "headline": return <h2 className="text-2xl font-bold leading-tight">{b.text}</h2>;
+    case "byline": return <p className="text-base text-muted-foreground">{[b.author,b.dateline].filter(Boolean).join(" · ")}</p>;
+    case "paragraph": return <p>{b.text}</p>;
+    case "image": return <Slot value={{kind:"image",src:b.src,caption:b.caption}} />;
+    case "two-column": return <section className="space-y-4"><Slot value={b.left} /><Slot value={b.right} /></section>;
+    case "pullquote": return <blockquote className="border-l-2 border-primary pl-4">{b.text}<footer>{b.attribution}</footer></blockquote>;
+    case "ad": return <aside>{b.bgImage && <img src={b.bgImage} alt="Advertisement" />}<p>{b.text}</p><small>{b.sponsor}</small></aside>;
+    case "brief":
+    case "sidebar": return <aside><h3 className="font-semibold text-primary">{b.heading}</h3><p>{b.text}</p></aside>;
+    case "divider": return <hr />;
+  }
+}
+
+/** Use public fields only; the library title is not part of the prop. */
+export default function HandoutReader({ item }: { item: Artifact }) {
+  return <article data-testid="handout-reader" className="mx-auto max-w-[65ch] whitespace-pre-wrap [overflow-wrap:anywhere] space-y-5 rounded-md border bg-card px-4 py-6 sm:p-8 text-lg leading-relaxed" style={{fontFamily:"system-ui, sans-serif"}}>
+    {item.type === "sheet" ? <>
+      <h1 className="font-bold text-primary">{item.branding.outlet}</h1>
+      <p>{[item.branding.tagline,item.settings.clock,item.settings.showNav && item.settings.activeCategory].filter(Boolean).join(" · ")}</p>
+      {item.settings.ticker && <p>{item.settings.ticker}</p>}
+      {item.blocks.map(b => <Section block={b} key={b.id} />)}
+    </> : item.type === "textThread" ? <>
+      <h1 className="font-bold">{item.headerTitle}</h1><p>{item.headerSubtitle}</p>
+      {item.messages.map(m => <section key={m.id}>
+        <h2 className="text-primary font-semibold">{m.kind === "system" ? "System" : item.participants.find(p => p.id === m.from)?.name || "Unknown"} · {m.sentAt}</h2>
+        {m.kind === "image" && m.imageSrc && <img src={m.imageSrc} alt="Message attachment" />}
+        <p>{m.body}</p>{m.from === item.selfId && m.status !== "none" && <small>{m.status}</small>}
+      </section>)}
+    </> : <>
+      <h1 className="text-2xl font-bold">{item.subject}</h1>
+      <p>{[item.clientName,item.mailbox,item.classification].filter(Boolean).join(" · ")}</p>
+      {item.messages.map(m => <section key={m.id} className="border-t pt-4 space-y-3">
+        <h2 className="font-bold">{m.flagged && "Flagged: "}{m.subject}</h2>
+        <div className="text-base text-muted-foreground">From: {m.fromName} {m.fromAddress} · {m.sentAt}<br />To: {m.to.join(", ")}
+          {m.cc.length > 0 && <div>Cc: {m.cc.join(", ")}</div>}</div>
+        <p>{m.body}</p>
+        {m.attachments.length > 0 && <p>Attachments: {m.attachments.join(", ")}</p>}
+        {m.quoted && <blockquote className="border-l-2 pl-4">{m.quoted}</blockquote>}
+      </section>)}
+    </>}
+  </article>;
+}
