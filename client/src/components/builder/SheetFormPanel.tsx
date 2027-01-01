@@ -137,7 +137,7 @@ export default function SheetFormPanel({
               <Label className="text-xs text-muted-foreground">Breaking-news ticker (optional)</Label>
               <Input value={settings.ticker} onChange={(e) => setSettings({ ...settings, ticker: e.target.value })} className="mt-1" placeholder="Scrolling line under the masthead" data-testid="input-ticker" />
             </div>
-            <div>
+            {!settings.pages?.length&&<div>
               <Label className="text-xs text-muted-foreground">Body columns</Label>
               <Select value={String(settings.columns ?? 1)}
                 onValueChange={(v) =>
@@ -153,7 +153,7 @@ export default function SheetFormPanel({
                   <SelectItem value="3">Three columns</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </div>}
             <div className="flex items-center justify-between gap-3 pt-1">
               <div>
                 <Label className="text-xs text-muted-foreground" htmlFor="switch-attribution">Credit line at the bottom</Label>

@@ -8,6 +8,11 @@ import TemplatePicker from "@/components/builder/TemplatePicker";
 import StudioShelf from "@/components/StudioShelf";
 import { bookmarks,mark } from "@/lib/bookmarks";
 import CampaignDesk from "@/components/CampaignDesk";
+import Dashboard from "@/components/Dashboard";
+import CampaignProfiles from "@/components/CampaignProfiles";
+import Recovery from "@/components/Recovery";
+import { invalidate,libraryItems,gmHeaders,forgetHandout,problem,useWorkspace } from "@/lib/workspace";
+import { PAGE_SIZE } from "@shared/library";
 import { latestDraftPath } from "@/lib/drafts";
 import { getGmKey, setGmKey, clearGmKey } from "@/lib/gmKey";
 import AppShell from "@/components/AppShell";
@@ -44,6 +49,7 @@ export default function Home() {
   const hasKey = gmKey.length > 0;
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [page, setPage] = useState(0);
+  const {stages}=useWorkspace();
 
   const unlock = () => {
     const k = draftKey.trim();
@@ -54,23 +60,31 @@ export default function Home() {
     setFilter("all");
     setDraftKey("");
     queryClient.invalidateQueries({ queryKey: ["/api/screamsheets"] });
-    toast({ title: "Library unlocked", description: "Showing screamsheets saved with this GM key." });
+    toast({ title: "Library unlocked", description: "Showing handouts saved with this GM key." });
   };
 
   const lock = () => {
     clearGmKey();
     setGmKeyState("");
     queryClient.removeQueries({ queryKey: ["/api/screamsheets"] });
-    toast({ title: "Library locked", description: "Your GM key was cleared from this device." });
+    queryClient.removeQueries({ queryKey: ["studio"] });
+    queryClient.removeQueries({ queryKey: ["studio-file"] });
+    queryClient.removeQueries({predicate:q=>String(q.queryKey[0]).startsWith("studio-")});
+    toast({ title: "Library locked", description: "Drafts, bookmarks and offline files stay on this device." });
   };
 
-  // Only fetch the library when a key is present, and scope it by ?owner=.
+  // Only fetch the library when a key is present. Keep it out of URLs.
   const { data, isLoading, isError, error, refetch } = useQuery<LibraryPage>({
     queryKey: ["/api/screamsheets", { owner: gmKey, page, filter }],
     enabled: hasKey,
+    networkMode:"always",
     queryFn: async () => {
-      const params = new URLSearchParams({owner:gmKey,summary:"1",page:String(page),kind:filter});
-      const res = await apiRequest("GET", "/api/screamsheets?" + params);
+      if(!navigator.onLine){
+        const all=(await libraryItems(gmKey)).filter(a=>filter==="all"||a.type===filter);
+        return {items:all.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE),more:all.length>(page+1)*PAGE_SIZE};
+      }
+      const params = new URLSearchParams({summary:"1",page:String(page),kind:filter});
+      const res = await apiRequest("GET", "/api/screamsheets?" + params,undefined,gmHeaders(gmKey));
       return res.json();
     },
   });
@@ -78,10 +92,11 @@ export default function Home() {
 
   const del = useMutation({
     mutationFn: (id: string) =>
-      apiRequest("DELETE", `/api/screamsheets/${id}?owner=${encodeURIComponent(gmKey)}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/screamsheets"] });
-      toast({ title: "Deleted", description: "Screamsheet removed from your library." });
+      apiRequest("DELETE", `/api/screamsheets/${encodeURIComponent(id)}`,undefined,gmHeaders(gmKey)),
+    onSuccess: (_,id) => {
+      forgetHandout(gmKey,id).catch(problem);
+      invalidate(gmKey);
+      toast({ title: "Moved to trash", description: "Restore it from Backups & recovery." });
     },
     onError: () => toast({ title: "Delete failed", description: "That sheet isn't tied to your GM key.", variant: "destructive" }),
   });
@@ -90,7 +105,7 @@ export default function Home() {
   return (
     <AppShell>
       {/* Hero */}
-      <section className="mb-10 relative border border-card-border bg-card/60 hud-panel hud-brackets px-6 py-6 overflow-hidden">
+      {hasKey ? <Dashboard resume={resume} key={gmKey}/> : <section className="mb-10 relative border border-card-border bg-card/60 hud-panel hud-brackets px-6 py-6 overflow-hidden">
         <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-primary mb-3" style={{ fontFamily: "'Share Tech Mono',monospace" }}>
           <span className="w-2 h-2 bg-primary rounded-full animate-pulse" /> Night City Press Terminal
         </div>
@@ -106,7 +121,7 @@ export default function Home() {
           <Button asChild variant="outline"><Link href="/new">Start blank</Link></Button>
           <Button variant="outline" onClick={() => document.getElementById("library")?.focus()}>Open library</Button>
         </div>
-      </section>
+      </section>}
 
       {!!saved.length&&<details className="mb-5">
         <summary className="cursor-pointer">Player bookmarks on this device ({saved.length})</summary>
@@ -149,14 +164,16 @@ export default function Home() {
           )}
         </div>
 
+        {hasKey && <CampaignProfiles key={"profile"+gmKey}/>}
         {hasKey && <CampaignDesk key={gmKey} owner={gmKey}/>}
+        {hasKey && <Recovery key={"restore"+gmKey}/>}
         {!hasKey ? (
           <div className="border border-card-border p-6 hud-panel hud-brackets bg-card/50">
             <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-primary mb-2" style={{ fontFamily: "'Share Tech Mono',monospace" }}>
               <KeyRound className="w-3.5 h-3.5" /> GM access key
             </div>
             <p className="text-sm text-muted-foreground max-w-xl mb-4">
-              Your saved screamsheets are private. Enter your secret GM key to load the sheets tied to it — players who open a shared link never see this library. Use the same key across devices to access the same sheets.
+              Use the same secret GM key on each device to open your private library. Anyone with a player link can read that handout unless you choose GM only or queue it for a reveal.
             </p>
             <form
               onSubmit={(e) => { e.preventDefault(); unlock(); }}
@@ -164,6 +181,7 @@ export default function Home() {
             >
               <Input
                 type="password"
+                aria-label="GM key"
                 value={draftKey}
                 onChange={(e) => setDraftKey(e.target.value)}
                 placeholder="Enter or create a GM key…"
@@ -175,7 +193,7 @@ export default function Home() {
               </Button>
             </form>
             <p className="text-xs text-muted-foreground/70 mt-3">
-              New here? Pick any key you'll remember — the sheets you save while it's set will be filed under it.
+              New here? Choose a long, unique key and save it in a password manager. Anyone with this key can edit your handouts. There is no reset option.
             </p>
           </div>
         ) : isLoading ? (
@@ -220,7 +238,8 @@ export default function Home() {
                   <Button
                     size="icon" variant="ghost"
                     className="shrink-0 text-destructive"
-                    onClick={() => { if (window.confirm("Delete “" + s.title + "”? Its player link will stop working.")) del.mutate(s.id); }}
+                    disabled={del.isPending||!navigator.onLine}
+                    onClick={() => { if (window.confirm("Move “" + s.title + "” to trash? Its player link will stop working.")) del.mutate(s.id); }}
                     data-testid={`button-delete-${s.id}`}
                     aria-label="Delete"
                   >
@@ -231,9 +250,11 @@ export default function Home() {
                   {s.template!=="session-index" && <Link href={`${builderPath(s)}?edit=${s.id}`}>
                     <a className="flex-1"><Button size="sm" className="w-full" data-testid={`button-edit-${s.id}`}><Pencil className="w-3.5 h-3.5 mr-1" /> Edit</Button></a>
                   </Link>}
+                  {s.id.startsWith("local_")?<span className="text-sm self-center">Offline</span>:stages[s.id]!=null?
+                    <span className="flex-1 text-sm self-center text-center">{stages[s.id]===0?"GM only":"Queued"}</span>:
                   <Link href={`/s/${s.id}`}>
                     <a className="flex-1"><Button size="sm" variant="outline" className="w-full" data-testid={`button-view-${s.id}`}><ExternalLink className="w-3.5 h-3.5 mr-1" /> Open</Button></a>
-                  </Link>
+                  </Link>}
                   {s.template!=="session-index" && <Link href={`${builderPath(s)}?load=${s.id}`}>
                     <a><Button size="sm" variant="secondary" data-testid={`button-duplicate-${s.id}`} aria-label="Duplicate" title="Duplicate as a new copy"><CopyPlus className="w-3.5 h-3.5" /></Button></a>
                   </Link>}

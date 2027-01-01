@@ -34,12 +34,13 @@ function useNow(intervalMs = 15000) {
  * new -> unsaved -> saving -> saved (or error with Retry).
  */
 export function SaveStatusBar({
-  status, autosaveEnabled, isEditing, hasGmKey, draftNote, onRetry,
+  status, autosaveEnabled, isEditing, hasGmKey, held, draftNote, onRetry,
 }: {
   status: SaveStatusState;
   autosaveEnabled: boolean;
   isEditing: boolean;
   hasGmKey: boolean;
+  held: boolean;
   draftNote: DraftWriteResult | null;
   onRetry: () => void;
 }) {
@@ -48,6 +49,9 @@ export function SaveStatusBar({
   let text = "Not saved yet";
   let tone = "text-muted-foreground border-card-border";
   switch (status.kind) {
+    case "queued":
+      text="Saved offline. Waiting to sync.";
+      break;
     case "unsaved":
       icon = <CircleDot className="w-3.5 h-3.5" />;
       text = autosaveEnabled ? "Unsaved changes. Autosaving…" : "Unsaved changes";
@@ -72,9 +76,10 @@ export function SaveStatusBar({
   const hint =
     status.kind === "error"
       ? "Not saved to the server. Keep this tab open and retry."
+      : status.kind === "queued" ? "Reconnect to sync. Player links do not change while offline."
       : isEditing
         ? autosaveEnabled
-          ? "Autosave on · Changes update the same player link"
+          ? held ? "Autosave on · Player access paused" : "Autosave on · Changes update the same player link"
           : "Autosave off: set a GM key on the home page"
         : hasGmKey
           ? "Autosave starts after the first save"
@@ -103,12 +108,11 @@ export function SaveStatusBar({
           const key = String(new FormData(e.currentTarget).get("key") || "").trim();
           if (!key) return;
           setGmKey(key);
-          window.dispatchEvent(new Event("gm-key-changed"));
         }}>
           <Input name="key" type="password" required placeholder="Enter or create GM key" aria-label="GM key" />
           <Button type="submit">Use key</Button>
         </form>
-        <p className="mt-2">Keep this key private. You’ll need it on other devices.</p>
+        <p className="mt-2">Use a long, unique key and keep it private. Choose GM only before saving to keep the player link closed.</p>
       </details>}
       {status.kind === "error" && (
         <Button size="sm" variant="outline" className="h-7 ml-auto" onClick={onRetry} data-testid="button-retry-save">
@@ -156,22 +160,23 @@ export function EditingBanner({ editingId, noun = "sheet" }: { editingId: string
   if (!editingId) return null;
   return (
             <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-primary border border-primary/40 bg-primary/5 px-3 py-2 hud-panel" data-testid="banner-editing">
-              <Save className="w-3.5 h-3.5" /> Editing saved {noun} — changes update the same share link
+              <Save className="w-3.5 h-3.5" /> Editing saved {noun}
             </div>
   );
 }
 
 /** Share link panel shown after a successful save. */
-export function ShareLinkPanel({ shareUrl, onCopy }: { shareUrl: string | null; onCopy: () => void }) {
+export function ShareLinkPanel({ shareUrl, held, onCopy }: { shareUrl: string | null; held: boolean; onCopy: () => void }) {
   if (!shareUrl) return null;
   return (
             <div className="border border-primary/40 bg-primary/5 p-3 hud-panel hud-brackets">
-              <div className="text-xs uppercase tracking-widest text-primary font-semibold mb-2 flex items-center gap-1"><Link2 className="w-3.5 h-3.5" /> Shareable link</div>
+              <div className="text-xs uppercase tracking-widest text-primary font-semibold mb-2 flex items-center gap-1"><Link2 className="w-3.5 h-3.5" /> {held ? "Player link paused" : "Shareable link"}</div>
+              {held && <p className="text-sm mb-2">You can prepare the link or QR code now. Players can only open it after you grant access or reveal the handout in Run session.</p>}
               <div className="flex gap-2">
                 <Input aria-label="Player link" readOnly value={shareUrl} onFocus={e => e.target.select()} className="text-xs" data-testid="input-sharelink" />
                 <Button aria-label="Copy player link" size="icon" variant="outline" onClick={onCopy} data-testid="button-copy"><Copy className="w-4 h-4" /></Button>
               </div>
-              <a href={shareUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline mt-2 inline-block">Open the player view →</a>
+              {!held && <a href={shareUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline mt-2 inline-block">Open the player view →</a>}
               <ShareCode url={shareUrl}/>
             </div>
   );

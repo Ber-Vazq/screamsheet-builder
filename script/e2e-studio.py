@@ -83,7 +83,7 @@ with sync_playwright() as p:
         if kind == "Text":
             assert data["participants"][1]["name"]==name
         gm.get_by_text("Show player QR code").click()
-        expect(gm.locator("details svg").first).to_be_visible()
+        expect(gm.get_by_role("img", name="Scan to open this player link")).to_be_visible()
         print("PASS:",kind, "setup, history, save, QR")
         gm.set_viewport_size({"width":360,"height":800})
 
@@ -94,7 +94,7 @@ with sync_playwright() as p:
     copy_path=gm.url
     gm.goto(BASE)
     gm.once("dialog",lambda d:d.accept())
-    gm.locator('input[type="file"]').first.set_input_files({"name":"test.json","mimeType":"application/json","buffer":backup.value.path().read_bytes()})
+    gm.get_by_label("Import a trusted handout backup").set_input_files({"name":"test.json","mimeType":"application/json","buffer":backup.value.path().read_bytes()})
     expect(by("input-outlet")).to_have_value("Guild Newspaper Revised")
     assert gm.url!=copy_path
     by("input-outlet").fill("Another outlet")

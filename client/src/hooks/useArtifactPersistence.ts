@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient, getQueryFn } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { assignProfile, getWorkspace, isPacked, ownerRead, queueEdit, cacheHandout, gmHeaders, problem, outbox, syncOutbox, useWorkspace } from "@/lib/workspace";
+import type { Workspace } from "@shared/studio";
+import { nanoid } from "nanoid";
 import { getGmKey } from "@/lib/gmKey";
 import { localStart, releaseStart } from "@/lib/blank";
 import { useToast } from "@/hooks/use-toast";
@@ -34,6 +37,7 @@ export type SaveStatusState =
   | { kind: "unsaved" } // edits not saved to the server
   | { kind: "saving"; auto: boolean }
   | { kind: "saved"; at: number | null }
+  | { kind: "queued" }
   | { kind: "error"; message: string };
 
 /**
@@ -51,7 +55,7 @@ export function shareUrlFor(id: string, origin = window.location.origin): string
  */
 export function readSourceParams(search: string) {
   const hashQuery = typeof window !== "undefined" ? window.location.hash.split("?")[1] ?? "" : "";
-  const sp = new URLSearchParams(search || hashQuery);
+  const sp = new URLSearchParams(hashQuery || search);
   return { editId: sp.get("edit"), loadId: sp.get("load") };
 }
 
@@ -64,6 +68,7 @@ export interface PersistenceAdapter<A extends Artifact> {
   /** Word used in messages: "sheet" or "thread". */
   noun: string;
   current: A;
+  apply:(item:A)=>void;
   /** Replace the in-memory artifact; asCopy = the ?load= flow. Returns what was set. */
   load: (a: A, asCopy: boolean) => A;
   /** Reset to the template's starting content. Returns what was set. */
@@ -108,6 +113,9 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
   const [baseHash, setBaseHash] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [privateChoice,setPrivateStart]=useState<boolean>();
+  const [queued,setQueued]=useState(false);
+  const revision=useRef<number|null>(null);
   const failedHashRef = useRef<string | null>(null);
   const [draftOffer, setDraftOffer] = useState<Draft | null>(null);
   const [draftNote, setDraftNote] = useState<DraftWriteResult | null>(null);
@@ -117,15 +125,27 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
   keyRef.current = key;
 
   const dirty = baseHash !== null && currentHash !== baseHash;
-  const [hasKey, setHasKey] = useState(() => Boolean(getGmKey()));
-  useEffect(() => {
-    const sync = () => setHasKey(Boolean(getGmKey()));
-    window.addEventListener("gm-key-changed", sync);
-    return () => window.removeEventListener("gm-key-changed", sync);
-  }, []);
+  const {owner,stages}=useWorkspace();
+  const hasKey=!!owner;
+  const privateStart = privateChoice ?? (!!loadId && stages[loadId] != null);
+  const held = editingId && !editingId.startsWith("local_")
+    ? stages[editingId] != null
+    : privateStart;
   const autosaveEnabled = Boolean(editingId) && hasKey;
 
   const sourceId = editId ?? loadId;
+  useEffect(()=>{
+    const synced=(e:Event)=>{
+      const {id,saved}=(e as CustomEvent<{id:string;saved:Artifact}>).detail;
+      if(id!==editingId)return;
+      revision.current=saved.updatedAt??saved.createdAt;
+      setQueued(false);setEditingId(saved.id);setShareUrl(shareUrlFor(saved.id));setLastSavedAt(revision.current);
+      if(id!==saved.id&&location.hash.includes("?edit="+id))
+        window.history.replaceState(null,"",location.hash.replace("?edit="+id,"?edit="+saved.id));
+    };
+    window.addEventListener("handout-synced",synced);
+    return ()=>window.removeEventListener("handout-synced",synced);
+  },[editingId]);
 
   /** Record what was just loaded as "saved", and offer a newer local draft if one exists. */
   const startBaseline = (loaded: A, serverChangedAt: number | null, k: string) => {
@@ -142,13 +162,14 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
     setDraftOffer(null);
     setSaveError(null);
     failedHashRef.current = null;
+    setQueued(false);
+    setPrivateStart(undefined);
+    revision.current=null;
     if (sourceId) {
-      Promise.resolve(
-        getQueryFn<unknown>({ on401: "throw" })({ queryKey: ["/api/screamsheets", sourceId] } as any),
-      )
+      ownerRead(sourceId)
         .then((raw) => {
           if (cancelled || !raw) return;
-          const artifact = deserializeStoredRecord(raw as StoredRecord);
+          const artifact = deserializeStoredRecord(raw as unknown as StoredRecord);
           if (artifact.type !== adapterRef.current.expectedType) {
             throw new ArtifactDecodeError(`This builder cannot edit a ${artifact.type}`, artifact.id);
           }
@@ -156,6 +177,13 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
           setEditingId(editId ? sourceId : null);
           setStoredVersion(editId ? artifact.version : null);
           const changedAt = editId ? artifact.updatedAt ?? artifact.createdAt ?? null : null;
+          revision.current=changedAt;
+          if(editId&&!navigator.onLine&&getGmKey())outbox(getGmKey()).then(list=>{
+            if(cancelled)return;
+            const pending=list.find(p=>p.item.id===sourceId);
+            setQueued(!!pending);
+            if(pending?.create)setPrivateStart(pending.body.held===true);
+          }).catch(()=>{});
           setLastSavedAt(changedAt);
           startBaseline(loaded, changedAt, draftKey({ editId, loadId: editId ? null : loadId, template: templateId }));
         })
@@ -183,7 +211,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
       setStoredVersion(null);
       setLastSavedAt(null);
     }
-    setShareUrl(editId ? shareUrlFor(editId) : null);
+    setShareUrl(editId&&!editId.startsWith("local_") ? shareUrlFor(editId) : null);
     return () => {
       cancelled = true;
     };
@@ -212,6 +240,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
 
   // --- save ---
   const save = useMutation({
+    networkMode:"always",
     mutationFn: async ({ mode }: { mode: SaveMode; auto: boolean }) => {
       const ownerKey = getGmKey();
       const isUpdate = mode === "update" && Boolean(editingId);
@@ -220,21 +249,33 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
       // matching pre-refactor behavior.
       const a = adapterRef.current.current;
       const target = chooseWriteTarget(isUpdate ? "update" : "create", storedVersion, UPGRADE_ON_SAVE, a.type);
-      const payload = { ...buildWritePayload(a, target), template: templateId, ownerKey };
+      const isLocal=!!(isUpdate&&editingId?.startsWith("local_"));
+      const body={ ...buildWritePayload(a,target),template:templateId,
+        ...(isUpdate&&!isLocal?{expectedAt:revision.current}:{held}) };
+      const payload = {...body, ownerKey };
       const sentHash = currentHashRef.current;
       const draftKeyAtSend = keyRef.current;
+      if(!navigator.onLine||isLocal){
+        if(!ownerKey||!await isPacked(ownerKey))throw Error("Reconnect to save, or prepare offline access from your library first.");
+        const id=isUpdate?editingId!:"local_"+nanoid();
+        const item={...a,id,template:templateId,updatedAt:revision.current,gmKeyScoped:true};
+        await queueEdit(ownerKey,{item,body,create:!isUpdate||isLocal,token:nanoid(),profile:getWorkspace(ownerKey)?.desk.active});
+        return {raw:item as unknown as StoredRecord,mode:isUpdate?"update" as const:"create" as const,sentHash,draftKeyAtSend,offline:true,ownerKey,held};
+      }
       const res = isUpdate
-        ? await apiRequest("PUT", `/api/screamsheets/${editingId}?owner=${encodeURIComponent(ownerKey)}`, payload)
+        ? await apiRequest("PUT", `/api/screamsheets/${encodeURIComponent(editingId!)}`, payload,gmHeaders(ownerKey))
         : await apiRequest("POST", "/api/screamsheets", payload);
-      return { raw: (await res.json()) as StoredRecord, mode: isUpdate ? ("update" as const) : ("create" as const), sentHash, draftKeyAtSend };
+      return { raw: (await res.json()) as StoredRecord, mode: isUpdate ? ("update" as const) : ("create" as const), sentHash, draftKeyAtSend,offline:false,ownerKey,held };
     },
-    onSuccess: ({ raw, mode, sentHash, draftKeyAtSend }, { auto }) => {
+    onSuccess: ({ raw, mode, sentHash, draftKeyAtSend,offline,ownerKey,held }, { auto }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/screamsheets"] });
       const id = String(raw.id);
       // The response is the saved artifact; remember its version for the next save.
       if (typeof raw.version === "number") setStoredVersion(raw.version);
       setBaseHash(sentHash);
-      setLastSavedAt(Date.now());
+      if(!offline)revision.current=Number(raw.updatedAt??raw.createdAt);
+      setLastSavedAt(revision.current);
+      setQueued(offline);
       setSaveError(null);
       failedHashRef.current = null;
       // Only drop the draft if nothing changed while the request was in flight.
@@ -245,11 +286,29 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
         if (result === "saved") clearDraft(draftKeyAtSend);
         setDraftNote(result);
       }
-      setShareUrl(shareUrlFor(id));
+      setShareUrl(id.startsWith("local_")?null:shareUrlFor(id));
       // After a create, switch into edit mode so later saves overwrite it.
-      if (mode === "create") setEditingId(id);
+      if (mode === "create") {
+        setEditingId(id);
+        setPrivateStart(held);
+        if(held&&!offline)queryClient.setQueryData<Workspace>(["studio",ownerKey],w=>
+          w && {...w,stages:{...w.stages,[id]:0}});
+      }
       setDraftOffer(null);
+      if(offline){
+        if(navigator.onLine)syncOutbox(ownerKey).catch(problem);
+        return;
+      }
+      if(ownerKey){
+        cacheHandout(ownerKey,raw as unknown as Artifact).catch(problem);
+        if(mode==="create")assignProfile(ownerKey,id).catch(problem);
+        queryClient.invalidateQueries({queryKey:["studio",ownerKey]});
+      }
       if (auto) return; // autosave: inline status only, no toast
+      if(held){
+        toast({title:"Saved for the GM only",description:"Player access is paused until you reveal this handout."});
+        return;
+      }
       onSavedRef.current?.(mode);
       const updated = mode === "update";
       const filed = getGmKey()
@@ -328,11 +387,17 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
       ? { kind: "error", message: saveError }
       : dirty
         ? { kind: "unsaved" }
+        : queued ? {kind:"queued"}
         : editingId
           ? { kind: "saved", at: lastSavedAt }
           : { kind: "new" };
 
   return {
+    privateStart,setPrivateStart,held,queued,
+    applyContent:(item:Artifact)=>{
+      const cur=adapterRef.current.current;
+      if(item.type===cur.type)adapterRef.current.apply({...item,id:cur.id,shareSlug:cur.shareSlug,template:cur.template} as A);
+    },
     editingId,
     shareUrl,
     isSaving: save.isPending,

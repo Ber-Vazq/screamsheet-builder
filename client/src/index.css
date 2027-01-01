@@ -2,6 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The available width depends on the number of actions, not just the viewport. */
+.ss-brand { container-type: inline-size; max-width: 13rem; }
+@container (max-width: 12.5rem) {
+  .ss-brand > span { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes confirmation-stamp {
+    from { opacity: 0; transform: scale(1.18) rotate(-6deg); }
+    14%, 86% { opacity: 1; transform: rotate(-3deg); }
+    to { opacity: 0; transform: translateY(-8px) rotate(-3deg); }
+  }
+  .ss-confirm { animation: confirmation-stamp ease-out both; }
+  @keyframes handout-arrival {
+    from { opacity: .35; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .ss-arrival { animation: handout-arrival .22s ease-out; }
+  @keyframes edition-arrival {
+    from { transform: translateY(12px) rotate(-2deg); opacity: .45; }
+    to { transform: none; opacity: 1; }
+  }
+  .ss-edition { animation: edition-arrival .24s ease-out; }
+}
+
+[data-reading] article[data-testid="handout-reader"] {
+  font: inherit !important;
+  max-width: 68ch;
+}
+[data-reading] article :is(h1,h2,h3,figcaption,.text-base,small) {
+  font-size: inherit;
+  line-height: inherit;
+}
+[data-reading] article :is(h1,h2.text-2xl) { font-size: 1.28em; }
+[data-reading="high"] article { background: #000; border-color: #fff; }
+[data-reading="high"] article, [data-reading="high"] article * { color: #fff; }
+
+@media screen {
+  [data-testid="pane-edit"] [data-linked] {
+    border-color: hsl(var(--primary));
+    background-color: color-mix(in srgb, hsl(var(--primary)) 5%, hsl(var(--card)));
+  }
+  [data-testid="pane-preview"] :is([data-preview-id],[data-msg-id]) {
+    cursor: pointer;
+  }
+  [data-testid="pane-preview"] :is([data-linked],[data-current="true"]):not([data-capturing] *) {
+    outline: 3px solid #0284c7;
+    outline-offset: 2px;
+  }
+  @media (hover:hover) {
+    [data-testid="pane-preview"] :is([data-preview-id],[data-msg-id]):hover:not([data-capturing] *) {
+      outline: 2px dashed #0284c7;
+      outline-offset: 2px;
+    }
+  }
+}
+@media print { [data-editor-guide] { display:none !important; } }
+
 /* LIGHT MODE (unused — app is dark-first cyberpunk, but kept for shadcn consistency) */
 :root {
   --button-outline: rgba(0, 0, 0, 0.1);

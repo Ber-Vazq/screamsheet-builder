@@ -46,6 +46,7 @@ export type TextMessageStatus = "none" | "sent" | "delivered" | "read" | "failed
 export type TextMessageKind = "text" | "image" | "system";
 
 export interface TextMessage {
+  visibility?: "hidden"|"sealed";
   id: string;
   /** Participant id. Ignored for kind "system". */
   from: string;
@@ -87,6 +88,7 @@ export type EmailClientStyle = "corporate" | "terminal" | "webmail";
 export const EMAIL_STYLES: EmailClientStyle[] = ["corporate", "terminal", "webmail"];
 
 export interface EmailMessage {
+  visibility?: "hidden"|"sealed";
   id: string;
   fromName: string;
   fromAddress: string;

@@ -75,6 +75,9 @@ const block = z
     caption: str.optional(),
     attribution: str.optional(),
     heading: str.optional(),
+    releasedAt: z.number().optional(),
+    format: str.optional(),
+    group: str.optional(),
     sponsor: str.optional(),
     textColor: str.optional(),
     bgColor: str.optional(),
@@ -88,6 +91,12 @@ const block = z
     tone: str.optional(),
     zoom: z.number().optional(),
     rotate: z.number().optional(),
+    focusX: z.number().optional(),
+    brightness: z.number().optional(),
+    contrast: z.number().optional(),
+    frame: z.number().optional(),
+    visibility: z.enum(["hidden", "sealed"]).optional(),
+    page: str.optional(),
   })
   .refine((b) => b.type !== "two-column" || (b.left && b.right));
 const sheet = z.object({
@@ -110,11 +119,31 @@ const sheet = z.object({
     columns: z.number().int().min(1).max(3),
     hideStatus: z.boolean().optional(),
     showAttribution: z.boolean().optional(),
+    pages: z
+      .array(
+        z.object({
+          id: str,
+          columns: z.number().int().min(1).max(3),
+          margin: z.number().min(0).max(100),
+        }),
+      )
+      .min(1)
+      .max(40)
+      .optional(),
+    repeatHeader: z.boolean().optional(),
+    footer:str.optional(),
+    numberPages: z.boolean().optional(),
+    effect: str.optional(),
+    effectText:str.optional(),
+    intensity: z.number().optional(),
   }),
   blocks: z.array(block).max(500),
 });
 export async function importBackup(file: File): Promise<Artifact> {
   if (file.size > 12_000_000) throw Error("Choose a backup under 12 MB.");
+  return parseBackup(JSON.parse(await file.text()));
+}
+export function parseBackup(value: unknown): Artifact {
   const { item: a } = z
     .object({
       handout: z.literal(1),
@@ -126,7 +155,7 @@ export async function importBackup(file: File): Promise<Artifact> {
         })
         .passthrough(),
     })
-    .parse(JSON.parse(await file.text()));
+    .parse(value);
   const base = {
     title: a.title,
     template: a.template,
@@ -141,6 +170,12 @@ export async function importBackup(file: File): Promise<Artifact> {
     const data = sheet.parse(a);
     if (new Set(data.blocks.map((b) => b.id)).size !== data.blocks.length)
       throw Error("Duplicate blocks");
+    if (
+      data.settings.pages &&
+      new Set(data.settings.pages.map((p) => p.id)).size !==
+        data.settings.pages.length
+    )
+      throw Error("Duplicate pages");
     return { ...base, type: "sheet", ...data } as Artifact;
   }
   if (validateThreadPayload(a.type, { settings: a, blocks: a.messages }))
@@ -162,6 +197,7 @@ export async function importBackup(file: File): Promise<Artifact> {
 
 // Resolve only visible prose, never routing IDs, URLs, colours or addresses.
 const prose = new Set([
+  "footer","effectText",
   "title",
   "text",
   "heading",

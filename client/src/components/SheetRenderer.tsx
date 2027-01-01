@@ -1,10 +1,16 @@
-import React, { forwardRef } from "react";
+import React, { forwardRef, useLayoutEffect,useRef,useState } from "react";
 import type { Branding, SheetSettings, Block, TwoColumnSlot } from "@shared/schema";
+import { sections,type Section } from "@shared/documentPages";
+import { DocumentEffect } from "./DocumentEffect";
+import FramedImage from "./FramedImage";
 
 type Props = {
   branding: Branding;
   settings: SheetSettings;
   blocks: Block[];
+  print?:boolean;
+  guides?:boolean;
+  selected?:string;
 };
 
 // --- Inline logo treatments ---------------------------------------------
@@ -85,13 +91,7 @@ function BlockView({ block, idx }: { block: Block; idx: number }) {
       return (
         <figure className="ss-figure" style={style}>
           {block.src ? (
-            <div style={{overflow:"hidden"}}>
-              <img src={block.src} alt={block.caption} crossOrigin="anonymous" style={{
-                filter:block.tone==="mono"?"grayscale(1)":block.tone==="sepia"?"sepia(1)":undefined,
-                transformOrigin:"50% "+(block.crop??50)+"%",
-                transform:block.zoom||block.rotate?"scale("+((block.zoom??100)/100)+") rotate("+(block.rotate??0)+"deg)":undefined
-              }} />
-            </div>
+            <FramedImage photo={block}/>
           ) : (
             <div style={{ width: "100%", height: 220, border: "3px dashed #111", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Share Tech Mono',monospace", color: "#888" }}>
               [ NO IMAGE ]
@@ -170,11 +170,15 @@ function StatusBar({ settings, headerText }: { settings: SheetSettings; headerTe
   );
 }
 
-const SheetRenderer = forwardRef<HTMLDivElement, Props>(({ branding, settings, blocks }, ref) => {
+const PrintedPage = forwardRef<HTMLDivElement, Props & {index:number;count:number;section:Section}>(({branding,settings,index,count,section,guides,selected},ref)=>{
   const isOptic = branding.logoStyle === "optic";
+  const {page,blocks}=section;
+  const explicit=!!settings.pages?.length;
 
   return (
-    <div className={branding.paper ? "screamsheet paper-handout" : "screamsheet"} ref={ref} data-sheet>
+    <div className={branding.paper ? "screamsheet paper-handout" : "screamsheet"} ref={ref} data-sheet
+      data-print-page={page.id} style={explicit?{padding:page.margin,display:"flex",flexDirection:"column"}:undefined}>
+      {(index===0||settings.repeatHeader!==false)&&<>
       {!settings.hideStatus && <StatusBar settings={settings} headerText="#111" />}
 
       {isOptic ? (
@@ -232,20 +236,26 @@ const SheetRenderer = forwardRef<HTMLDivElement, Props>(({ branding, settings, b
       )}
 
       {settings.ticker && <div className="ss-ticker">▸ {settings.ticker}</div>}
+      </>}
 
       <div className="ss-body" style={{
-        columnCount: settings.columns ?? 1,
+        columnCount: page.columns ?? 1,
         columnGap: 24,
         columnFill: "balance",
       }}>
-        {blocks.length === 0 ? (
+        {blocks.length === 0 ? (!explicit&&
           <p className="ss-para" style={{ textAlign: "center", color: "#999" }}>
             Add content blocks to build your screamsheet.
           </p>
         ) : (
-          blocks.map((b, i) => <BlockView key={b.id} block={b} idx={i} />)
+          blocks.map((b, i) => React.cloneElement(BlockView({block:b,idx:i}),{key:b.id,"data-preview-id":b.id,"data-current":b.id===selected||undefined}))
         )}
       </div>
+      {explicit&&<div style={{marginTop:"auto",display:"flex",gap:15,justifyContent:"space-between",borderTop:"1px solid #8885",padding:"8px 12px",font:"14px 'Share Tech Mono',monospace"}}>
+        <span>{settings.footer}</span>{settings.numberPages!==false&&<span>Page {index+1} / {count}</span>}
+      </div>}
+      {explicit&&guides&&<div data-editor-guide aria-hidden style={{position:"absolute",inset:page.margin,border:"2px dashed #0986a7",pointerEvents:"none",zIndex:3}}/>}
+      <DocumentEffect settings={settings}/>
       {settings.showAttribution === true && (
         <div
           data-testid="sheet-attribution"
@@ -260,6 +270,28 @@ const SheetRenderer = forwardRef<HTMLDivElement, Props>(({ branding, settings, b
       )}
     </div>
   );
+});
+
+function PrintFrame({children}:{children:React.ReactNode}){
+  const frame=useRef<HTMLDivElement>(null);
+  const [scale,fit]=useState(1);
+  useLayoutEffect(()=>{
+    const page=frame.current?.firstElementChild as HTMLDivElement|null;
+    if(!page)return;
+    const ro=new ResizeObserver(()=>fit(Math.min(1,1056/page.offsetHeight)));
+    ro.observe(page);return ()=>ro.disconnect();
+  },[]);
+  return <div style={{height:1056,overflow:"hidden",background:"white"}}><div ref={frame} style={{transform:"scale("+scale+")",transformOrigin:"top center"}}>{children}</div></div>
+}
+const SheetRenderer=forwardRef<HTMLDivElement,Props>((props,ref)=>{
+  const parts=sections(props);
+  if(!props.settings.pages?.length)return <PrintedPage {...props} ref={ref} section={parts[0]} index={0} count={1}/>;
+  return <div ref={ref} data-document style={{width:816,display:"grid",gap:16}}>
+    {parts.map((s,i)=>{
+      const page=<PrintedPage key={s.page.id} {...props} section={s} index={i} count={parts.length}/>;
+      return props.print?<PrintFrame key={s.page.id}>{page}</PrintFrame>:page;
+    })}
+  </div>
 });
 
 SheetRenderer.displayName = "SheetRenderer";

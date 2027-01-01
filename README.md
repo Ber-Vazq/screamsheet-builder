@@ -1,42 +1,52 @@
 # Screamsheet Builder
 
-A web app for building and sharing print-ready, in-world news sheets ("screamsheets") for Cyberpunk and other tabletop RPG sessions. Pick a template, fill in the form, and export a print-ready sheet or generate a shareable link your players can read in-browser.
+Create in-world newspapers, notices, letters, posters, emails and text conversations for tabletop RPGs. Start with a template or choose a format, setting and outlet independently. Players can read a link on a phone, follow a live archive or watch a shared screen.
 
-Built with a Y2K HUD aesthetic — navy/chrome palette, wireframe grids, notched panels, and reticle accents.
+[Try a campaign session](docs/campaign-studio.md#try-a-session-in-five-minutes) · [Start blank and edit](docs/creative-workspace.md) · [Deploy on Vercel and Supabase](SUPABASE_VERCEL_GUIDE.md)
 
-## Features
+## How it works
 
-- **Template-driven builder** — multiple Night City Today "desks" plus custom outlets with editable masthead, branding, colors, and content blocks (headlines, bylines, paragraphs, pull quotes, ads, sidebars, briefs, images, dividers).
-- **Live preview** — responsive preview that scales the print-format sheet to any screen.
-- **Export** — download as PNG or PDF.
-- **Shareable links** — save a sheet and share a read-only link players can open on any device, including mobile.
-- **Private GM library** — a secret GM key gates your saved sheets. The library only lists sheets tied to your key; players opening a share link never see it. The key is enforced server-side and never returned to any client.
-- **In-place editing** — edit a saved sheet and overwrite it (the share link stays the same), or duplicate it as a new sheet.
+- **Prepare:** Use a secret GM key to open your library on different devices. Save campaign profiles, contacts, brands, images, template variables, favorites and a reveal queue.
+- **Build:** Edit the page layout, move or duplicate blocks, frame images and add optional effects. Select an item in the preview to focus its editor. Search commands and content with Ctrl/Cmd + K.
+- **Protect:** Keep a handout GM only, hide a row or wrap a passage in `[[double brackets]]`. Check the player preview before sharing. PNG and PDF use the player copy; editable JSON includes private content.
+- **Run:** Share an archive link or QR code, reveal items in any order, and control a second screen. Players can search the archive and adjust their reading preferences.
+- **Recover:** Compare earlier saves, restore named checkpoints, recover trash or transfer a campaign. Opt in to offline editing on a trusted device.
 
-## Tech stack
-
-- **Frontend:** React + TypeScript + Vite, Tailwind CSS, wouter (hash routing), TanStack Query
-- **Backend (production):** Vercel serverless functions + Supabase (Postgres)
-- **Backend (local dev):** Express + SQLite (better-sqlite3) via Drizzle ORM
+**A private library is not the same as a private link.** By default anyone with a saved handout's player link can open its player copy. Select **GM only until revealed** before saving a secret. Never share a GM key, private backup or builder URL with players.
 
 ## Local development
 
+Use a recent Node.js version supported by Vite 7 and npm. The Express app uses a local SQLite `data.db` and creates the needed tables, indexes and triggers on startup. No hosted credentials are needed.
+
 ```bash
-npm install
-cp .env.example .env   # fill in your own Supabase values (only needed for the Vercel/Supabase path)
-npm run dev            # starts the Express + SQLite dev server on http://localhost:5000
+npm ci
+npm run dev
 ```
 
-The local dev server uses SQLite (`data.db`, gitignored) so you can run without Supabase.
+Open [localhost:5000](http://localhost:5000). To test production assets and the optional offline pack, run `npm run build` followed by `npm start` instead. Back up any existing local database before starting a newer version.
 
-## Production deployment (Vercel + Supabase)
+## Verification
 
-1. Create a Supabase project and a `screamsheets` table (see `SUPABASE_VERCEL_GUIDE.md`).
-2. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (server-only) as Vercel environment variables for Production and Preview. See `docs/security-hotfix.md`.
-3. Deploy with the Vercel CLI or the Vercel GitHub integration. `vercel.json` runs `vite build` and compiles the `/api` functions.
+The TypeScript project covers the client, shared code and Express. Run the separate NodeNext check for the deployed API handlers as well.
 
-See [`SUPABASE_VERCEL_GUIDE.md`](./SUPABASE_VERCEL_GUIDE.md) for full setup steps.
+```bash
+npm run check
+npm test
+npm run test:studio
+npx tsc --noEmit --skipLibCheck --target es2022 --module nodenext --moduleResolution nodenext api/studio.ts api/screamsheets/*.ts api/share/*.ts
+npm run build
+bash script/run-browser.sh
+bash script/run-browser.sh benchmark
+```
 
-## Security notes
+The browser runner requires Bash, curl, Python 3 (as `python`), Playwright Chromium and `pdfinfo` from Poppler. Install the Python package and browser with `python -m pip install playwright` and `python -m playwright install chromium`. Each suite gets its own server, port and disposable SQLite database. Pass suite names to run a subset, for example `bash script/run-browser.sh campaign presentation offline`. Do not run fixture seeders against real campaign data.
 
-- The Supabase **anon key** is public-by-design (it ships in the client bundle); data access is governed by Row Level Security policies plus an application-layer GM-key check.
+`test:studio` exercises player projections, document editing, fresh PostgreSQL setup, a populated Phase 21 backup restore and upgrade in disposable PGlite, and Vercel handlers with a stubbed Supabase client. Expected corrupt-row fixtures log decode warnings. Local tests do not verify a deployed Supabase project.
+
+The separate [player benchmark](docs/campaign-studio.md#player-page-benchmark) checks a 128 KiB compressed JavaScript budget for the legacy share route. It reports timing without using machine-dependent elapsed time as a pass or fail condition.
+
+## Hosting
+
+The UI uses React, TypeScript, Vite, Tailwind, wouter hash routes and TanStack Query. Production uses Vercel functions and Supabase PostgreSQL, separate from the Express/SQLite development backend.
+
+**Before deploying this version**, follow the [rollout guide](SUPABASE_VERCEL_GUIDE.md). Verify the seven baseline versions and the [studio migration](supabase/migrations/20261231000100_studio.sql) on isolated staging. The build does not run migrations, but the [Supabase GitHub integration](https://supabase.com/docs/guides/deployment/branching/github-integration) can run them independently on merge. Obtain production approval and verify the database before promoting the matching app. Keep the service role server-only, keep RLS enabled and never grant browsers direct table or studio function access.

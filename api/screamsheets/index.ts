@@ -11,13 +11,15 @@ import {
   type WriteMetadata,
 } from "../../shared/writeMetadata.js";
 import { validateThreadPayload } from "../../shared/threadCodec.js";
+import { ownerHeader } from "../../shared/publicHandout.js";
 
 function getOwner(req: VercelRequest): string {
   const raw = Array.isArray(req.query.owner) ? req.query.owner[0] : req.query.owner;
-  return (raw ?? "").trim();
+  return ownerHeader(req.headers?.["x-gm-key"])||(raw ?? "").trim();
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader("Cache-Control","private, no-store");
   // GET /api/screamsheets?owner=KEY -> list ONLY the sheets owned by this GM key.
   // Without a key we return an empty list so no one can browse other people's sheets.
   if (req.method === "GET") {
@@ -26,7 +28,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       res.setHeader("Cache-Control", "private, no-store");
       if (!owner) return res.status(200).json(summaryPage([]));
       const {offset, type} = listOptions(req.query.page, req.query.kind);
-      let query = supabase.from(TABLE).select("id,title,template,artifact_type,created_at").eq("owner_key",owner);
+      let query = supabase.from(TABLE).select("id,title,template,artifact_type,created_at").eq("owner_key",owner).is("trashed_at",null);
       if (type === "sheet") query = query.or("artifact_type.is.null,artifact_type.eq.sheet");
       else if (type) query = query.eq("artifact_type",type);
       const {data,error} = await query.order("created_at",{ascending:false}).order("id",{ascending:false})
@@ -39,6 +41,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .from(TABLE)
       .select("*")
       .eq("owner_key", owner)
+      .is("trashed_at",null)
       .order("created_at", { ascending: false });
     if (error) return res.status(500).json({ error: error.message });
     return res.status(200).json(decodeRows(data ?? [], "GET /api/screamsheets"));
@@ -63,7 +66,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Phase 8: type-specific shape checks for text/email threads.
     const problem = validateThreadPayload(writeType(meta), body);
     if (problem) return res.status(400).json({ error: problem });
+    if(body.held && !(typeof ownerKey==="string"&&ownerKey.trim()))return res.status(400).json({error:"A private handout requires a GM key."});
     const row = {
+      ...(body.held===true?{embargo:0}:{}),
       id: nanoid(10),
       title,
       template,

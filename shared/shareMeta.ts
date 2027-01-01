@@ -73,7 +73,7 @@ export function renderSharePage(input: SharePageInput): string {
   const title = input.found ? input.title ?? SITE_NAME : "Screamsheet not found";
   const description = input.found
     ? `${input.description ?? ""} ${DISCLAIMER_SHORT}`.trim()
-    : "This screamsheet may have been deleted.";
+    : "This handout is unavailable. Check the link with your GM.";
   const image = (input.image ?? DEFAULT_OG_IMAGE).startsWith("http")
     ? input.image!
     : `${origin}${input.image ?? DEFAULT_OG_IMAGE}`;

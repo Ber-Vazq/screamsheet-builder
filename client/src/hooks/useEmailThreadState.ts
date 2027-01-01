@@ -29,11 +29,11 @@ export function useEmailThreadState(tpl: EmailTemplateDef) {
           body: "", sentAt: "", attachments: [], quoted: "", flagged: false,
         };
         const next: EmailMessage =
-          kind === "reply" && last
+          kind === "reply" && last && !last.visibility
             ? {
                 ...base,
                 // Reuse the replier's display name if they sent an earlier email in this thread.
-                fromName: t.messages.find((m) => m.fromAddress && m.fromAddress === last.to[0])?.fromName ?? "",
+                fromName: t.messages.find((m) => !m.visibility && m.fromAddress && m.fromAddress === last.to[0])?.fromName ?? "",
                 fromAddress: last.to[0] ?? t.mailbox,
                 to: last.fromAddress ? [last.fromAddress] : [],
                 subject: replySubject(last.subject || t.subject),
@@ -82,6 +82,7 @@ export function useEmailThreadState(tpl: EmailTemplateDef) {
       setMessages((ms) => {
         const i = ms.findIndex((m) => m.id === id);
         if (i <= 0) return ms;
+        if(ms[i-1].visibility)return ms;
         return ms.map((m, k) => (k === i ? { ...m, quoted: quoteOf(ms[i - 1]) } : m));
       }),
     [setMessages],

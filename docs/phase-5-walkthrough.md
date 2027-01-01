@@ -20,8 +20,8 @@ Every PUT also sets `updated_at` (epoch ms).
 - `client/src/hooks/useSheetPersistence.ts`: tracks the stored version of the sheet being edited (`storedVersion`) and picks the target.
 - `client/src/lib/featureFlags.ts`: `UPGRADE_ON_SAVE`.
 
-## Order of operations (production)
-1. Apply `supabase/migrations/20261028000300_phase5_updated_at.sql` **before** deploying (PUT writes `updated_at`). Applied Oct 28, 2026.
+## Historical rollout (Phase 5 only)
+1. The [timestamp migration](../supabase/migrations/20261028183533_phase5_updated_at.sql) preceded the Phase 5 API. Do not repeat it. Follow the [current rollout guide](../SUPABASE_VERCEL_GUIDE.md) for new deployments.
 2. Merge → Release A is live. Leave `VITE_UPGRADE_ON_SAVE` unset.
 3. Watch for one release (see Monitoring).
 4. Release B: Vercel → Environment Variables → `VITE_UPGRADE_ON_SAVE=true` (Production + Preview) → redeploy. It's a build-time variable, so a redeploy is required.
@@ -40,7 +40,7 @@ Every PUT also sets `updated_at` (epoch ms).
 
 ## Rollback
 - Release B → A: unset `VITE_UPGRADE_ON_SAVE` and redeploy. Upgraded rows stay v1 and read fine.
-- Whole phase: revert the PR. The codec still reads v1 rows, and old code ignores `updated_at`. Restore data from `backup.screamsheets_pre_phase4` (see `phase-4-walkthrough.md`) only if content was actually lost.
+- Do not revert to pre-Studio handlers or restore the historical Phase 4 copy over current data. Use the [current recovery plan](../SUPABASE_VERCEL_GUIDE.md#production-and-rollback).
 
 ## Tests
 ```bash

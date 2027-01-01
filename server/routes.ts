@@ -1,7 +1,10 @@
 import type { Express } from "express";
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
-import { storage, listSummaries } from "./storage";
+import { storage, listSummaries,sqlite } from "./storage";
+import { studio, StudioError } from "./studio";
+import { studioCommand } from "@shared/studio";
+import { withheld,ownerHeader,publicHandout } from "@shared/publicHandout";
 import { insertScreamsheetSchema, insertThreadSchema, type InsertScreamsheet } from "@shared/schema";
 import { validateThreadPayload } from "@shared/threadCodec";
 import {
@@ -70,13 +73,26 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  app.use("/api",(_req,res,next)=>{res.set("Cache-Control","private, no-store");next()});
+  app.post("/api/studio",(req,res)=>{
+    const owner=ownerHeader(req.get("X-GM-Key"));
+    if(!owner)return res.status(403).json({error:"Unlock a GM library first."});
+    const command=studioCommand.safeParse(req.body);
+    if(!command.success)return res.status(400).json({error:"Invalid workspace action."});
+    try{return res.json(studio.immediate(owner,command.data))}
+    catch(error){
+      if(error instanceof StudioError)return res.status(error.status).json({error:error.message});
+      return res.status(500).json({error:"Could not complete the workspace action."});
+    }
+  });
   // Save a screamsheet -> returns the row with its share id
   app.post("/api/screamsheets", async (req, res) => {
     const meta = readMeta(req.body, res);
     if (meta === undefined) return;
     const data = readBody(req.body, meta, res);
     if (!data) return;
-    const sheet = await storage.createScreamsheet(data, meta);
+    if(req.body.held && !data.ownerKey?.trim())return res.status(400).json({error:"A private handout requires a GM key."});
+    const sheet = await storage.createScreamsheet(data, meta,req.body.held===true);
     res.json(decodeWritten(sheet as StoredRecord, "POST /api/screamsheets"));
   });
 
@@ -86,11 +102,12 @@ export async function registerRoutes(
     const id = req.params.id;
     const origin = `${req.protocol}://${req.get("host")}`;
     res.type("html");
+    res.set("Cache-Control","no-store");
     if (!isValidShareId(id)) return res.status(404).send(renderSharePage({ origin, id, found: false }));
     const row = await storage.getScreamsheet(id);
-    if (!row) return res.status(404).send(renderSharePage({ origin, id, found: false }));
+    if (!row||withheld(row)) return res.status(404).send(renderSharePage({ origin, id, found: false }));
     try {
-      const { title, description } = describeArtifact(deserializeStoredRecord(row));
+      const { title, description } = describeArtifact(publicHandout(deserializeStoredRecord(row)));
       res.send(renderSharePage({ origin, id, found: true, title, description }));
     } catch (err) {
       logDecodeFailure("GET /s/:id", row, err);
@@ -100,10 +117,18 @@ export async function registerRoutes(
 
   // Read a shared screamsheet by id (public; owner key is stripped from response)
   app.get("/api/screamsheets/:id", async (req, res) => {
+    res.set("Cache-Control","private, no-store");
+    if(req.query.watch==="1"){
+      const row=sqlite.prepare("SELECT coalesce(updated_at,created_at) AS stamp FROM screamsheets WHERE id=? AND embargo IS NULL AND trashed_at IS NULL").get(req.params.id);
+      if(!row)return res.status(404).json({error:"Not found"});
+      return res.json(row);
+    }
     const sheet = await storage.getScreamsheet(req.params.id);
-    if (!sheet) return res.status(404).json({ error: "Not found" });
+    const owner=ownerHeader(req.get("X-GM-Key"));
+    if (!sheet||withheld(sheet,owner)) return res.status(404).json({ error: "Not found" });
     try {
-      res.json(deserializeStoredRecord(sheet));
+      const item=deserializeStoredRecord(sheet);
+      res.json(owner&&owner===sheet.owner_key?item:publicHandout(item));
     } catch (err) {
       logDecodeFailure("GET /api/screamsheets/:id", sheet, err);
       res.status(500).json({ error: "This screamsheet could not be read." });
@@ -112,7 +137,8 @@ export async function registerRoutes(
 
   // List ONLY the sheets owned by the GM key in ?owner=. No key -> empty list.
   app.get("/api/screamsheets", async (req, res) => {
-    const owner = String(req.query.owner ?? "").trim();
+    res.set("Cache-Control","private, no-store");
+    const owner = ownerHeader(req.get("X-GM-Key"))||String(req.query.owner ?? "").trim();
     if (req.query.summary === "1") {
       res.set("Cache-Control", "private, no-store").json(listSummaries(owner, req.query.page, req.query.kind));
       return;
@@ -126,12 +152,12 @@ export async function registerRoutes(
 
   // Update a screamsheet in place, only if the GM key matches
   app.put("/api/screamsheets/:id", async (req, res) => {
-    const owner = String(req.query.owner ?? "").trim();
+    const owner = ownerHeader(req.get("X-GM-Key"))||String(req.query.owner ?? "").trim();
     const meta = readMeta(req.body, res);
     if (meta === undefined) return;
     const data = readBody(req.body, meta, res);
     if (!data) return;
-    const result = await storage.updateScreamsheet(req.params.id, owner, data, meta);
+    const result = await storage.updateScreamsheet(req.params.id, owner, data, meta,req.body.expectedAt);
     if (result === "notfound") return res.status(404).json({ error: "Not found" });
     if (result === "forbidden")
       return res.status(403).json({ error: "This screamsheet belongs to a different GM key." });
@@ -141,7 +167,7 @@ export async function registerRoutes(
 
   // Delete a screamsheet, only if the GM key matches
   app.delete("/api/screamsheets/:id", async (req, res) => {
-    const owner = String(req.query.owner ?? "").trim();
+    const owner = ownerHeader(req.get("X-GM-Key"))||String(req.query.owner ?? "").trim();
     const result = await storage.deleteScreamsheet(req.params.id, owner);
     if (result === "notfound") return res.status(404).json({ error: "Not found" });
     if (result === "forbidden")

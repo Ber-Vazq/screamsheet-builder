@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams, Link } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { usePlayerItem } from "@/hooks/usePlayerItem";
 import type { Artifact, EmailThreadArtifact, SheetArtifact, TextThreadArtifact } from "@shared/artifact";
 import SheetRenderer from "@/components/SheetRenderer";
 import TextThreadRenderer, { PHONE_WIDTH } from "@/components/text/TextThreadRenderer";
 import EmailThreadRenderer, { EMAIL_WIDTH } from "@/components/email/EmailThreadRenderer";
 import { Button } from "@/components/ui/button";
 import HandoutReader from "@/components/HandoutReader";
+import { useReadingPreferences,ReaderSettings,ReadingPage,Delivery,EvidenceArchive } from "@/components/ReadingRoom";
 import { bookmarks,mark } from "@/lib/bookmarks";
 import { BrandMark } from "@/components/AppShell";
 import { Download, FileText, ArrowLeft, RotateCw } from "lucide-react";
@@ -30,7 +31,8 @@ export default function ViewSheet() {
   const id = params.id!;
   const ref = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
-  const [large,resize]=useState(()=>{try{return localStorage.getItem("large-reader")==="yes"}catch{return false}});
+  const settings=useReadingPreferences();
+  const large=settings.prefs.size>=22;
   const [zoom,enlarge]=useState("");
   const modal=useRef<HTMLDialogElement>(null);
   const [saved,refresh]=useState(bookmarks);
@@ -47,11 +49,7 @@ export default function ViewSheet() {
   const reading = choice?.id === id ? choice.read : scale < 0.7;
   const [sheetHeight, setSheetHeight] = useState<number | null>(null);
 
-  const { data, isLoading, error, refetch, isFetching } = useQuery<Artifact>({
-    queryKey: ["/api/screamsheets", id],
-    refetchInterval:q=>q.state.data?.template==="session-index"?8000:false,
-    refetchOnMount:"always",
-  });
+  const { data, isLoading, error, refetch, isFetching } = usePlayerItem(id);
 
   // Phase 7: loading / not found / unreadable / offline are separate states.
   const view: ViewState = isLoading
@@ -67,6 +65,7 @@ export default function ViewSheet() {
   const email = artifact?.type === "emailThread" ? artifact : null;
   const archive=sheet?.template==="session-index";
   const conversation=thread||email;
+  useEffect(()=>{enlarge("");modal.current?.close()},[id,artifact?.updatedAt,!!error]);
   useEffect(()=>{play(null)},[id,reading]);
   useEffect(()=>{
     if(!conversation||playing===null)return;
@@ -81,9 +80,12 @@ export default function ViewSheet() {
   }}>{marked?"Remove bookmark":"Bookmark"}</Button>;
 
   useEffect(() => {
+    // A withdrawn handout should not leave its name in the player’s tab.
+    const original = document.title;
     if (sheet) document.title = `${sheet.branding.outlet || "Screamsheet"} // Screamsheet`;
     else if (thread) document.title = `${thread.headerTitle || "Messages"} // Screamsheet`;
     else if (email) document.title = `${email.subject || "Email"} // Screamsheet`;
+    return () => { document.title = original; };
   }, [sheet, thread, email]);
 
   const doExport = async (kind: "png" | "pdf") => {
@@ -107,10 +109,10 @@ export default function ViewSheet() {
       <div className="pointer-events-none fixed inset-0 hud-grid-field" aria-hidden />
       <div className="pointer-events-none fixed inset-0 hud-radial" aria-hidden />
       <div className="pointer-events-none fixed inset-0 hud-scanlines" aria-hidden />
-      <ConfirmFlash flash={flash} />
+      <ConfirmFlash flash={flash} announce />
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto max-w-5xl px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-          <div className="min-w-0 overflow-hidden"><BrandMark /></div>
+          <div className="min-w-0 flex-1"><BrandMark /></div>
           {artifact && !archive && (
             <div className="flex items-center gap-2 shrink-0">
               <Button aria-label="Download PNG" size="sm" variant="outline" disabled={exporting} onClick={() => doExport("png")} data-testid="button-view-png">
@@ -132,19 +134,18 @@ export default function ViewSheet() {
       >
         {view.kind === "loading" && <LoadingState />}
         {view.kind === "error" && <ErrorState reason={view.reason} retrying={isFetching} onRetry={() => refetch()} />}
-        {archive && <section className="mx-auto max-w-xl space-y-4">
-          <h1 className="text-2xl font-bold">Session archive</h1>
+        {artifact&&<Delivery key={"delivery-" + id} item={artifact} motion={settings.motion}/>}
+        {archive && <EvidenceArchive key={"archive-" + id} sheet={sheet} motion={settings.motion}>
           {bookmarkButton}
-          <p aria-live="polite">{sheet.blocks.length?sheet.blocks.length+" revealed":"Waiting for the first reveal"}. Updates automatically.</p>
-          {sheet.blocks.map(b=>b.type==="brief" && /^[\w-]+$/.test(b.text) &&
-            <a key={b.id} className="block p-4 border rounded-md text-primary underline" href={"#/s/"+b.text}>{b.heading}</a>)}
-        </section>}
+          <ReaderSettings settings={settings} archive/>
+        </EvidenceArchive>}
         {artifact && !archive && <div role="group" aria-label="Reading mode" className="flex flex-wrap justify-center gap-2 mb-4">
           {[true,false].map(read => <Button key={String(read)} className="min-h-11" aria-pressed={reading === read}
             variant={reading === read ? "default" : "outline"} onClick={() => setChoice({id,read})}>{read ? "Read" : "Original"}</Button>)}
           {reading&&<Button variant="outline" className="min-h-11" aria-pressed={large} onClick={()=>{
-            resize(!large);try{localStorage.setItem("large-reader",large?"no":"yes")}catch{}
+            settings.update({size:large?18:22});
           }}>{large?"Standard text":"Larger text"}</Button>}
+          <ReaderSettings settings={settings} onRead={()=>setChoice({id,read:true})}/>
           {document.fullscreenEnabled&&<Button className="min-h-11" variant="outline" onClick={()=>{
             (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});
           }}>Toggle fullscreen</Button>}
@@ -157,9 +158,9 @@ export default function ViewSheet() {
           <Button onClick={()=>modal.current?.close()}>Close image</Button>
           {zoom&&<img className="max-h-[80vh] max-w-full" alt="Expanded handout" src={zoom}/>}
         </dialog>
-        {artifact && reading && !archive && <div className={large?"[&_*]:!text-[1.4rem] [&_*]:!leading-relaxed":""}>
+        {artifact && reading && !archive && <ReadingPage prefs={settings.prefs}>
           <HandoutReader item={artifact} count={playing??undefined} expand={src=>{enlarge(src);modal.current?.showModal()}}/>
-        </div>}
+        </ReadingPage>}
         <div aria-hidden={reading} className={reading ? "absolute inset-x-3 top-0 sm:inset-x-4 pointer-events-none overflow-hidden h-0" : "overflow-hidden"}>
         {sheet && !archive && (
           <SheetFit
@@ -231,8 +232,8 @@ function LoadingState() {
 const ERROR_COPY: Record<LoadErrorKind | "unsupported", { code: string; title: string; body: string; retry: boolean }> = {
   notfound: {
     code: "404 // SIGNAL LOST",
-    title: "This link doesn't lead anywhere",
-    body: "The link may be mistyped, or the GM deleted it. Ask them for a fresh link.",
+    title: "Handout unavailable",
+    body: "If you're in a live session, refresh after the GM reveals the handout. Otherwise, check the link with your GM.",
     retry: false,
   },
   unreadable: {

@@ -9,6 +9,7 @@ const { supabase } = await import("../api/_supabase.js");
 const { default: list } = await import("../api/screamsheets/index.js");
 const { default: one } = await import("../api/screamsheets/[id].js");
 const { default: sharePage } = await import("../api/share/[id].js");
+const { default: workspace } = await import("../api/studio.js");
 
 const branding = { outlet: "NCT", tagline: "NEWS", accent: "#f00", headerBg: "#fff", headerText: "#000", logoStyle: "nct" };
 const settings = { clock: "12:00 AM", categories: ["TECH"], activeCategory: "TECH", showNav: true, ticker: "", columns: 1 };
@@ -25,7 +26,7 @@ let rows: any[] = [];
   let op: "select" | "insert" | "update" = "select";
   let payload: any = null;
   let orderDesc: string | null = null;
-  const match = () => rows.filter((r) => filters.every(([c, v]) => r[c] === v));
+  const match = () => rows.filter((r) => filters.every(([c, v]) => (r[c]??null) === v));
   const run = () => {
     if (op === "insert") {
       const row = { artifact_type: null, schema_version: null, updated_at: null, ...payload };
@@ -42,6 +43,7 @@ let rows: any[] = [];
     return out;
   };
   const q: any = {
+    is: (c:string,v:null)=>{filters.push([c,v]);return q;},
     select: () => q,
     eq: (c: string, v: unknown) => { filters.push([c, v]); return q; },
     order: (c: string, o: any) => { if (o?.ascending === false) orderDesc = c; return q; },
@@ -53,7 +55,7 @@ let rows: any[] = [];
   };
   return q;
 };
-const call = async (h: any, query: any, method = "GET", body?: any) => {
+const call = async (h: any, query: any, method = "GET", body?: any, owner?:string) => {
   let status = 0, out: any;
   const headers: Record<string, string> = {};
   const res: any = {
@@ -62,7 +64,7 @@ const call = async (h: any, query: any, method = "GET", body?: any) => {
     send: (b: any) => { out = b; return res; },
     setHeader(k: string, v: string) { headers[k.toLowerCase()] = v; },
   };
-  await h({ method, query, body, headers: { host: "screamsheet.vercel.app", "x-forwarded-proto": "https" } }, res);
+  await h({ method, query, body, headers: { host: "screamsheet.vercel.app", "x-forwarded-proto": "https", "x-gm-key":owner?encodeURIComponent(owner):undefined } }, res);
   return { status, body: out, headers };
 };
 
@@ -174,7 +176,7 @@ assert.deepEqual(mixed.body.map((x: any) => [x.id, x.version]), [["b", 1], ["c",
   assert.ok(ok.body.includes("https://screamsheet.vercel.app/og-default.png"));
   assert.ok(ok.body.includes("url=/#/s/shr1"));
   assert.ok(!ok.body.includes("PRIVATE"), "private title must not leak");
-  assert.match(ok.headers["cache-control"], /s-maxage=300/);
+  assert.match(ok.headers["cache-control"], /no-store/);
   const missing = await call(sharePage, { id: "nope" });
   assert.equal(missing.status, 404);
   assert.ok(missing.body.includes("Screamsheet not found"));
@@ -294,4 +296,71 @@ assert.deepEqual(mixed.body.map((x: any) => [x.id, x.version]), [["b", 1], ["c",
   assert.equal(e.status, 403);
 }
 
-console.log("Vercel API checks passed (incl. Phase 5 write path, Phase 7 share page, Phase 8 text threads, Phase 9 email threads)");
+{
+  rows=[{...v1,id:"case1",title:"PRIVATE TITLE",blocks:[
+    {id:"a",type:"headline",text:"Public [[PRIVATE TEXT]]",size:"lead"},
+    {id:"b",type:"paragraph",visibility:"hidden",text:"PRIVATE FOOTNOTE"},
+    {id:"c",type:"paragraph",visibility:"sealed",text:"PRIVATE CLUE"}
+  ]}];
+  const url={id:"case1"};
+  const player=await call(one,url);
+  assert(!JSON.stringify(player.body).includes("PRIVATE"));
+  assert.equal(player.body.blocks.length,2);
+  assert.match(player.headers["cache-control"],/no-store/);
+  assert(!JSON.stringify((await call(sharePage,url)).body).includes("PRIVATE"));
+  assert.equal((await call(one,url,"GET",undefined,"gm")).body.title,"PRIVATE TITLE");
+  assert.deepEqual((await call(one,{...url,watch:"1"})).body,{stamp:1});
+  rows[0].embargo=1;
+  assert.equal((await call(one,url)).status,404);
+  assert.equal((await call(one,url,"GET",undefined,"gm")).status,200);
+  assert.equal((await call(sharePage,url)).status,404);
+  assert.equal((await call(one,{...url,watch:"1"})).status,404);
+  rows[0].trashed_at=2;
+  assert.equal((await call(one,url,"GET",undefined,"gm")).status,404);
+}
+{
+  // Transport coverage of the actual Vercel workspace handler. Its SQL
+  // implementation runs separately in the disposable PostgreSQL suite.
+  const key = "GM north % Δ";
+  let calls = 0;
+  (supabase as any).rpc = async (name: string, args: any) => {
+    calls++;
+    assert.equal(name, "studio_command");
+    assert.equal(args.p_owner, key);
+    switch (args.p_cmd.action) {
+      case "open": return { data: { stages: { example: 0 } } };
+      case "snapshot": return { data: legacy };
+      case "checkpoint": return { error: { code: "P0002" } };
+      case "stage": return { error: { code: "40001" } };
+      default: return { error: { code: "unavailable" } };
+    }
+  };
+  const command = (body: unknown) => call(workspace, {}, "POST", body, key);
+  assert.equal((await call(workspace, {}, "POST", { action: "open" })).status, 403);
+  assert.equal((await command({ action: "stage", mode: "queue" })).status, 400);
+  assert.equal(calls, 0);
+  const open = await command({ action: "open" });
+  assert.equal(open.body.stages.example, 0);
+  assert.match(open.headers["cache-control"], /no-store/);
+  const snap = await command({ action: "snapshot", id: "version1" });
+  assert.equal(snap.body.gmKeyScoped, true);
+  assert.equal(snap.body.id, legacy.id);
+  assert(!("owner_key" in snap.body));
+  assert.equal((await command({ action: "checkpoint", id: "gone", label: "Test" })).status, 404);
+  assert.equal((await command({ action: "stage", mode: "queue", id: "doc" })).status, 409);
+  assert.equal((await command({ action: "history", id: "doc" })).status, 503);
+
+  const held = await call(list, {}, "POST", { ...v1Body, ownerKey: key, held: true });
+  const url = { id: held.body.id };
+  assert.equal(held.status, 200);
+  assert.equal((await call(one, url)).status, 404);
+  assert.equal((await call(one, url, "GET", undefined, key)).status, 200);
+  const edit = { ...v1Body, title: "New edition", expectedAt: held.body.createdAt };
+  assert.equal((await call(one, url, "PUT", edit, key)).status, 200);
+  assert.equal((await call(one, url, "PUT", edit, key)).status, 409);
+  assert.equal((await call(one, url)).status, 404);
+  assert.equal((await call(one, url, "DELETE", undefined, key)).status, 200);
+  assert.equal((await call(one, url, "GET", undefined, key)).status, 404);
+  assert(row(url.id).trashed_at > 0);
+}
+console.log("Vercel API checks passed (legacy, threads, redactions, watch, sharing, holds, revisions and workspace RPC)");

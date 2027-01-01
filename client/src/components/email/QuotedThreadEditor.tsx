@@ -4,6 +4,7 @@ import type { EmailMessage, EmailThreadArtifact } from "@shared/artifact";
 import { MAX_MESSAGES } from "@shared/threadCodec";
 import type { EmailThreadState } from "@/hooks/useEmailThreadState";
 import { parseAddressList } from "@/lib/emailTemplates";
+import { splitProse } from "@shared/publicHandout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +18,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, ChevronUp, Copy, GripVertical, MailPlus, Quote, Reply, Trash2 } from "lucide-react";
 import type { DragHandleProps } from "@/components/builder/BlockListEditor";
+import { VisibilitySelect } from "@/components/builder/Disclosure";
 
 /**
  * A text box for a list value (addresses, attachment names). Keeps what the
@@ -45,7 +47,7 @@ function ListInput({
   );
 }
 
-const splitLines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+const splitLines = (s: string) => splitProse(s,"\n");
 
 /** Phase 9: the ordered list of emails in the thread, each with its own header, body, quote and attachments. */
 export default function QuotedThreadEditor({ state }: { state: EmailThreadState }) {
@@ -91,7 +93,7 @@ export default function QuotedThreadEditor({ state }: { state: EmailThreadState 
       </DndContext>
 
       <div className="border border-dashed border-border p-3 hud-panel flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" disabled={full || t.messages.length === 0} onClick={() => state.addMessage("reply")} data-testid="button-add-reply">
+        <Button size="sm" variant="secondary" disabled={full || t.messages.length === 0 || !!t.messages[t.messages.length-1]?.visibility} onClick={() => state.addMessage("reply")} data-testid="button-add-reply">
           <Reply className="w-3.5 h-3.5 mr-1" /> Add reply
         </Button>
         <Button size="sm" variant="outline" disabled={full} onClick={() => state.addMessage("blank")} data-testid="button-add-email">
@@ -135,6 +137,7 @@ function EmailRow({
         </div>
       </div>
 
+      <VisibilitySelect name={"Email "+(index+1)} value={m.visibility} update={visibility=>up({visibility})}/>
       <div className="grid grid-cols-2 gap-2">
         <Input value={m.fromName} placeholder="From (name)" onChange={(e) => up({ fromName: e.target.value })} className={small} aria-label="From name" data-testid={`input-from-name-${m.id}`} />
         <Input value={m.fromAddress} placeholder="From (address)" onChange={(e) => up({ fromAddress: e.target.value })} className={small} aria-label="From address" data-testid={`input-from-addr-${m.id}`} />
@@ -149,7 +152,7 @@ function EmailRow({
       <div>
         <div className="flex items-center justify-between">
           <Label className="text-xs text-muted-foreground">Quoted text (shown under the body)</Label>
-          <Button size="sm" variant="ghost" className="h-6 text-xs px-2" disabled={index === 0} onClick={() => state.quotePrevious(m.id)} data-testid={`button-quote-prev-${m.id}`}>
+          <Button size="sm" variant="ghost" className="h-6 text-xs px-2" disabled={index === 0 || !!t.messages[index-1]?.visibility} onClick={() => state.quotePrevious(m.id)} data-testid={`button-quote-prev-${m.id}`}>
             <Quote className="w-3 h-3 mr-1" /> Quote previous
           </Button>
         </div>

@@ -13,12 +13,16 @@ const Builder = lazy(() => import("@/pages/Builder"));
 import ViewSheet from "@/pages/ViewSheet";
 const TextBuilder = lazy(() => import("@/pages/TextBuilder"));
 const EmailBuilder = lazy(() => import("@/pages/EmailBuilder"));
+const Session=lazy(()=>import("@/pages/Session"));
+const Present=lazy(()=>import("@/pages/Present"));
 
 function AppRouter() {
   return (
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/new" component={NewHandout} />
+      <Route path="/session" component={Session} />
+      <Route path="/present/:id" component={Present} />
       <Route path="/build" component={Builder} />
       {/* Phase 8: text threads. Must come before /build/:template. */}
       <Route path="/build/text" component={TextBuilder} />
@@ -38,7 +42,18 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Router hook={useHashLocation}>
+        <Router
+          hook={useHashLocation}
+          aroundNav={(navigate, to, options) => {
+            // The default hash navigator moves ?edit= into location.search
+            // and retains it on subsequent routes. Keep document IDs local
+            // to their hash, including when starting a new handout offline.
+            if (/\?(edit|load)=/.test(to)) {
+              if (options?.replace) location.replace("#" + to);
+              else location.hash = to;
+            } else navigate(to, options);
+          }}
+        >
           <Suspense fallback={<p role="status" className="p-6">Loading workspace…</p>}><AppRouter /></Suspense>
         </Router>
         <Analytics />

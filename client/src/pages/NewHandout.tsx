@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { preset, setupDefaults } from "@/lib/campaigns";
+import { useWorkspace, useAsset } from "@/lib/workspace";
 import { Link, useLocation } from "wouter";
 import AppShell from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,10 @@ import { PLATFORM_LABELS } from "@/lib/textTemplates";
 const icons = [Newspaper, ScrollText, FileText, Image, Mail, MessageSquare];
 export default function NewHandout() {
   const [, navigate] = useLocation();
+  const { campaign, loading } = useWorkspace();
+  const [contact, choose] = useState("");
+  const [useDefaults, enable] = useState(true);
+  const applied = useRef(false);
   const [s, set] = useState<Setup>({
     format: "Newspaper",
     world: "Custom",
@@ -39,7 +45,23 @@ export default function NewHandout() {
   });
   const email = s.format === "Email",
     text = s.format === "Text";
-  const prop = blankArtifact(s);
+  const entry = campaign?.directory.find((p) => p.id === contact);
+  const image = useAsset(
+    useDefaults && !email && !text
+      ? entry?.portrait || campaign?.logo
+      : undefined,
+  );
+  useEffect(() => {
+    if (!campaign || applied.current) return;
+    applied.current = true;
+    set((v) => setupDefaults(campaign, v));
+  }, [campaign]);
+  const prop = preset(
+    blankArtifact(s),
+    useDefaults ? campaign : undefined,
+    image.data,
+    s.format === "Newspaper" && useDefaults ? campaign?.columns : undefined,
+  );
   function field(
     key: "title" | "name" | "detail" | "recipient" | "subject",
     label: string,
@@ -70,6 +92,64 @@ export default function NewHandout() {
           Choose a format and make it yours. You can change the details in the
           editor.
         </p>
+        {campaign && (
+          <div className="flex flex-wrap items-center gap-3 mb-5 py-3 border-y text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={useDefaults}
+                onChange={(e) => {
+                  enable(e.target.checked);
+                  choose("");
+                  set(
+                    e.target.checked
+                      ? setupDefaults(campaign, s)
+                      : {
+                          ...s,
+                          name: "",
+                          detail: "",
+                          world: "Custom",
+                          accent: palette.Custom,
+                          platform: "ios",
+                          style: "webmail",
+                        },
+                  );
+                }}
+              />
+              Use {campaign.name} defaults
+            </label>
+            {useDefaults && campaign.directory.length > 0 && (
+              <select
+                className="bg-card rounded-md border p-2 max-w-full"
+                aria-label="From directory"
+                value={contact}
+                onChange={(e) => {
+                  const p = campaign.directory.find(
+                    (x) => x.id === e.target.value,
+                  );
+                  choose(e.target.value);
+                  set(
+                    p
+                      ? {
+                          ...s,
+                          name: p.name,
+                          detail: email ? p.contact : p.faction,
+                          accent: p.color || campaign.accent,
+                        }
+                      : setupDefaults(campaign, s),
+                  );
+                }}
+              >
+                <option value="">Use default outlet</option>
+                {campaign.directory.map((p) => (
+                  <option value={p.id} key={p.id}>
+                    {p.kind}: {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -91,7 +171,14 @@ export default function NewHandout() {
                         set({
                           ...s,
                           format,
-                          detail: format === "Email" || email ? "" : s.detail,
+                          detail:
+                            format === "Email"
+                              ? entry?.contact || ""
+                              : email
+                                ? entry?.faction ||
+                                  (useDefaults ? campaign?.tagline : "") ||
+                                  ""
+                                : s.detail,
                           subject: "",
                         });
                     }}
@@ -227,6 +314,13 @@ export default function NewHandout() {
                         color: prop.branding.headerText,
                       }}
                     >
+                      {image.data && (
+                        <img
+                          className="max-w-full h-14 mx-auto object-contain mb-2"
+                          alt=""
+                          src={image.data}
+                        />
+                      )}
                       <strong
                         className="text-2xl"
                         style={{
@@ -297,13 +391,16 @@ export default function NewHandout() {
               </div>
               <Button
                 type="submit"
+                disabled={loading || image.isLoading}
                 className="w-full mt-5 h-12"
                 data-testid="create-blank"
               >
                 Create {s.format.toLowerCase()}
               </Button>
               <p className="text-sm text-muted-foreground mt-2">
-                Preview placeholders won’t be added to your handout.
+                {image.error
+                  ? "Image unavailable. You can continue without a logo."
+                  : "Preview placeholders won’t be added to your handout."}
               </p>
             </div>
           </div>

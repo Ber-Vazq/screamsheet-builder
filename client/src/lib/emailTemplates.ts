@@ -2,6 +2,7 @@
 // Template id = pack id (stored in the `template` column).
 // All companies, people and addresses are in-setting fiction / parody.
 import { nanoid } from "nanoid";
+import { splitProse } from "../../../shared/publicHandout";
 import type { EmailClientStyle, EmailMessage, EmailThreadArtifact, EmailThreadSettings } from "@shared/artifact";
 
 export interface EmailTemplateDef {
@@ -270,7 +271,7 @@ export function emailThreadFromTemplate(tpl: EmailTemplateDef): EmailThreadArtif
 
 /** Split "a@x, b@y" into a clean list (editor helper). */
 export function parseAddressList(s: string): string[] {
-  return s.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+  return splitProse(s,",;");
 }
 
 /** "Subject" -> "RE: Subject", without stacking RE: RE: forever. */
