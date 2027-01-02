@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import { storage, listSummaries,sqlite } from "./storage";
 import { studio, StudioError } from "./studio";
+import { createCounter } from "./traffic";
+import { readMetric } from "@shared/traffic";
 import { studioCommand } from "@shared/studio";
 import { withheld,ownerHeader,publicHandout } from "@shared/publicHandout";
 import { insertScreamsheetSchema, insertThreadSchema, type InsertScreamsheet } from "@shared/schema";
@@ -73,7 +75,30 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  app.use((req, res, next) => {
+    if (/^\/(api|s)\//.test(req.path) || "edit" in req.query || "load" in req.query) {
+      res.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    next();
+  });
   app.use("/api",(_req,res,next)=>{res.set("Cache-Control","private, no-store");next()});
+  let increment: ReturnType<typeof createCounter> | undefined;
+  app.all("/api/reach", (req, res) => {
+    if (req.method !== "POST") return res.sendStatus(405);
+    const flag = process.env.VITE_HANDOUT_METRICS;
+    const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "")
+      && ["localhost", "127.0.0.1"].includes(req.hostname);
+    if (flag !== "true" && !(local && flag === undefined)) return res.status(204).end();
+    const metric = readMetric(req.headers, req.body);
+    if (!metric) return res.status(400).end();
+    try {
+      increment ??= createCounter(sqlite);
+      increment(metric);
+      return res.status(204).end();
+    } catch {
+      return res.status(503).end();
+    }
+  });
   app.post("/api/studio",(req,res)=>{
     const owner=ownerHeader(req.get("X-GM-Key"));
     if(!owner)return res.status(403).json({error:"Unlock a GM library first."});

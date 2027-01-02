@@ -13,6 +13,7 @@ import CampaignProfiles from "@/components/CampaignProfiles";
 import Recovery from "@/components/Recovery";
 import { invalidate,libraryItems,gmHeaders,forgetHandout,problem,useWorkspace } from "@/lib/workspace";
 import { PAGE_SIZE } from "@shared/library";
+import { guides } from "@shared/discovery";
 import { latestDraftPath } from "@/lib/drafts";
 import { getGmKey, setGmKey, clearGmKey } from "@/lib/gmKey";
 import AppShell from "@/components/AppShell";
@@ -20,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2, ExternalLink, Plus, KeyRound, LogOut, ShieldCheck, Pencil, CopyPlus } from "lucide-react";
+import { Trash2, ExternalLink, Plus, KeyRound, LogOut, ShieldCheck, Pencil, CopyPlus, ChevronDown } from "lucide-react";
 
 type LibraryFilter = "all" | "sheet" | "textThread" | "emailThread";
 const FILTERS: { id: LibraryFilter; label: string }[] = [
@@ -39,6 +40,7 @@ function builderPath(a: Summary): string {
 }
 
 export default function Home() {
+  const [showGuides, setShowGuides] = useState(false);
   const [resume] = useState(latestDraftPath);
   const [saved,refresh]=useState(bookmarks);
   const { toast } = useToast();
@@ -113,13 +115,28 @@ export default function Home() {
           Make a handout for your next session
         </h1>
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Edit a newspaper, text thread or email. Print it or send players a link. No key needed to try it.
+          Use the free screamsheet generator to edit a newspaper, text thread or email.
+          Print it or send players a link. No key needed to try it.
         </p>
         <div className="flex flex-wrap gap-2 mt-4">
           {resume && <Button asChild><Link href={resume}>Resume draft</Link></Button>}
           <Button asChild variant={resume ? "outline" : "default"}><Link href="/build/nct-tech">Try a sample</Link></Button>
           <Button asChild variant="outline"><Link href="/new">Start blank</Link></Button>
           <Button variant="outline" onClick={() => document.getElementById("library")?.focus()}>Open library</Button>
+        </div>
+        <div className="mt-4 border-t border-border pt-2 text-base">
+          <button type="button" aria-controls="guides" aria-expanded={showGuides} onClick={() => setShowGuides(!showGuides)}
+            className="flex min-h-11 w-full items-center justify-between gap-2 font-semibold text-primary sm:hidden">
+            Handout guides <ChevronDown aria-hidden className={showGuides ? "size-4 rotate-180" : "size-4"} />
+          </button>
+          <nav id="guides" aria-label="Handout guides"
+            className={`${showGuides ? "grid" : "hidden"} grid-cols-2 items-center gap-x-3 sm:flex sm:flex-wrap sm:gap-x-5`}>
+            <span className="hidden font-semibold sm:block">Guides</span>
+            {guides.map(g => <a key={g.id} href={"/" + g.slug}
+              className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2">
+              {g.label}
+            </a>)}
+          </nav>
         </div>
       </section>}
 

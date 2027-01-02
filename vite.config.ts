@@ -2,10 +2,12 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { readdir, writeFile } from "node:fs/promises";
+import { handoutGuides } from "./script/handoutGuides";
 
 export default defineConfig({
   plugins: [
     react(),
+    handoutGuides(),
     {
       name: "offline-file-list",
       apply: "build",

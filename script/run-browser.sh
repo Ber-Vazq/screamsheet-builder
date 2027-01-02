@@ -5,7 +5,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 test -f "$root/dist/index.cjs" || { echo "Run npm run build first."; exit 1; }
 if [ "$#" -eq 0 ]; then
-  set -- legacy builder phase6 phase7 phase8 phase9 upgrades studio campaign presentation offline
+  set -- legacy builder phase6 phase7 phase8 phase9 upgrades studio campaign presentation offline discovery
 fi
 run() (
   set -e

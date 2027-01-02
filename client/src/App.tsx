@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Analytics } from "@vercel/analytics/react";
+import { respectPrivacy } from "./lib/traffic";
 import NotFound from "@/pages/not-found";
 import { lazy, Suspense } from "react";
 const Home = lazy(() => import("@/pages/Home"));
@@ -56,7 +57,10 @@ function App() {
         >
           <Suspense fallback={<p role="status" className="p-6">Loading workspace…</p>}><AppRouter /></Suspense>
         </Router>
-        <Analytics />
+        {!respectPrivacy && <Analytics beforeSend={event =>
+          /^#\/(s|present)\//.test(location.hash) || /[?&](edit|load)=/.test(location.hash)
+            ? null : { ...event, url: location.origin + "/" }
+        } />}
       </TooltipProvider>
     </QueryClientProvider>
   );

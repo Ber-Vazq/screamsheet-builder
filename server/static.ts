@@ -11,13 +11,11 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.use(express.static(distPath));
+  app.use(express.static(distPath, { extensions: ["html"] }));
   // The local production server has no Vercel analytics runtime. Never
   // respond to its script request with the SPA's HTML.
   app.get("/_vercel/insights/script.js", (_req, res) => { res.type("js").send(""); });
 
-  // fall through to index.html if the file doesn't exist
-  app.use("/{*path}", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
-  });
+  // Editor routes are fragments on /. Missing resources must not become indexable copies.
+  app.use((_req, res) => res.status(404).set("X-Robots-Tag", "noindex").type("text").send("Not found"));
 }

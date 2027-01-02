@@ -8,6 +8,9 @@ import { createServer } from "node:http";
 const app = express();
 const httpServer = createServer(app);
 
+// Keep counter messages tiny; the larger limit below is for editable handouts.
+app.use("/api/reach", express.json({ limit: 256 }));
+
 declare module "http" {
   interface IncomingMessage {
     rawBody: unknown;
@@ -55,6 +58,8 @@ app.use((req, res, next) => {
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
+    // Body-parser exceptions can include the original request. Never log or echo it here.
+    if (_req.path === "/api/reach") return res.status(status).end();
     const message = err.message || "Internal Server Error";
 
     console.error("Internal Server Error:", err);

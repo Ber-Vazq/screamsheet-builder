@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { examplePlacement } from "@shared/traffic";
+import { count } from "@/lib/traffic";
 
 export type ExportKind = "png" | "pdf" | "pages";
 
@@ -11,11 +13,13 @@ export function useSheetExport(title: string, onDone?: (kind: ExportKind) => voi
 
   const doExport = async (kind: ExportKind) => {
     if (!sheetRef.current) return;
+    const place = examplePlacement(location.hash);
     setExporting(true);
     try {
       const { exportPng, exportPdf } = await import("@/lib/exportSheet");
       if (kind === "png") await exportPng(sheetRef.current, title);
       else await exportPdf(sheetRef.current, title, kind==="pages");
+      count("export", place);
       onDone?.(kind);
     } catch (e) {
       toast({ title: "Export failed", description: String(e), variant: "destructive" });
