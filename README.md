@@ -4,6 +4,12 @@ Create in-world newspapers, notices, letters, posters, emails and text conversat
 
 [Try a campaign session](docs/campaign-studio.md#try-a-session-in-five-minutes) · [Start blank and edit](docs/creative-workspace.md) · [Deploy on Vercel and Supabase](SUPABASE_VERCEL_GUIDE.md)
 
+## Edit an example
+
+Open a [fixer’s text conversation](https://screamsheet.vercel.app/#/build/text/text-cyber), [forwarded dossier](https://screamsheet.vercel.app/#/build/email/email-fixer-intel) or [Night City front page](https://screamsheet.vercel.app/#/build/nct-tech). Change one detail, tap **Preview** on a phone and export a PNG or PDF. Trying a sample does not require a GM key.
+
+The [handout guide notes](docs/discovery.md) cover the six public pages, clean URLs, player referrals, opt-in aggregate counts and weekly reporting. They do not require a Campaign Studio schema change.
+
 ## How it works
 
 - **Prepare:** Use a secret GM key to open your library on different devices. Save campaign profiles, contacts, brands, images, template variables, favorites and a reveal queue.
@@ -33,13 +39,15 @@ The TypeScript project covers the client, shared code and Express. Run the separ
 npm run check
 npm test
 npm run test:studio
-npx tsc --noEmit --skipLibCheck --target es2022 --module nodenext --moduleResolution nodenext api/studio.ts api/screamsheets/*.ts api/share/*.ts
+npx tsc --noEmit --skipLibCheck --target es2022 --module nodenext --moduleResolution nodenext api/reach.ts api/studio.ts api/screamsheets/*.ts api/share/*.ts
 npm run build
 bash script/run-browser.sh
 bash script/run-browser.sh benchmark
 ```
 
 The browser runner requires Bash, curl, Python 3 (as `python`), Playwright Chromium and `pdfinfo` from Poppler. Install the Python package and browser with `python -m pip install playwright` and `python -m playwright install chromium`. Each suite gets its own server, port and disposable SQLite database. Pass suite names to run a subset, for example `bash script/run-browser.sh campaign presentation offline`. Do not run fixture seeders against real campaign data.
+
+`npm test` includes guide metadata, template safety, counter privileges and a stubbed Vercel counter. After the build, `bash script/run-browser.sh discovery` checks the clean routes, mobile layouts, player referrals, export colors, privacy controls and successful versus failed actions in isolation.
 
 `test:studio` exercises player projections, document editing, fresh PostgreSQL setup, a populated Phase 21 backup restore and upgrade in disposable PGlite, and Vercel handlers with a stubbed Supabase client. Expected corrupt-row fixtures log decode warnings. Local tests do not verify a deployed Supabase project.
 

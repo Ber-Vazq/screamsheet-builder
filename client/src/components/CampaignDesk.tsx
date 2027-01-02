@@ -36,6 +36,7 @@ import {
 import ShareCode from "./ShareCode";
 import HandoutReader from "./HandoutReader";
 import { Reveals } from "./builder/Disclosure";
+import { count } from "@/lib/traffic";
 import { apiRequest } from "@/lib/queryClient";
 import {
   useLibrary,
@@ -627,7 +628,14 @@ export function SessionConsole({ live = false }: { live?: boolean }) {
           <div className="flex items-start flex-wrap gap-2">
             <Button
               variant="outline"
-              onClick={() => navigator.clipboard.writeText(url).catch(problem)}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  count("copy", "workspace");
+                } catch {
+                  problem(new Error("Select the player link and copy it manually."));
+                }
+              }}
             >
               Copy player link
             </Button>

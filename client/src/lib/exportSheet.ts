@@ -73,7 +73,9 @@ async function renderPng(node: HTMLElement): Promise<string> {
     pixelRatio: 2, // crisp print output
     cacheBust: navigator.onLine,
     filter:(node:HTMLElement)=>!node.hasAttribute?.("data-editor-guide"),
-    backgroundColor: "#ffffff",
+    // html-to-image applies this to the cloned element as well as the canvas.
+    // Keep the actual phone, terminal or paper theme; only fill transparent gaps.
+    backgroundColor: node.hasAttribute("data-document") ? "#ffffff" : getComputedStyle(node).backgroundColor,
     width: node.offsetWidth,
     height: node.offsetHeight,
     fontEmbedCSS,

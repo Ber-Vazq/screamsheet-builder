@@ -15,6 +15,8 @@ import {
 } from "@shared/artifactCodec";
 import { buildWritePayload, chooseWriteTarget } from "@shared/writeMetadata";
 import { UPGRADE_ON_SAVE } from "@/lib/featureFlags";
+import { examplePlacement } from "@shared/traffic";
+import { count } from "@/lib/traffic";
 import {
   clearDraft,
   draftKey,
@@ -206,6 +208,7 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
       } else {
         const fresh = adapterRef.current.reset();
         startBaseline(fresh, null, draftKey({ editId: null, loadId: null, template: templateId }));
+        count("open", examplePlacement(location.hash));
       }
       setEditingId(null);
       setStoredVersion(null);
@@ -371,12 +374,14 @@ export function useArtifactPersistence<A extends Artifact>(opts: {
 
   const copyLink = async () => {
     if (shareUrl) {
+      const place = examplePlacement(location.hash);
       try {
         await navigator.clipboard.writeText(shareUrl);
       } catch {
         toast({ title: "Select the link and copy it manually", variant: "destructive" });
         return;
       }
+      count("copy", place);
       toast({ title: "Copied", description: "Share link copied to clipboard." });
     }
   };

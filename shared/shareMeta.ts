@@ -104,6 +104,7 @@ export function renderSharePage(input: SharePageInput): string {
 <meta name="twitter:description" content="${d}" />
 <meta name="twitter:image" content="${img}" />
 <meta name="robots" content="noindex" />
+<meta name="referrer" content="no-referrer" />
 <meta http-equiv="refresh" content="0;url=${to}" />
 <script>location.replace(${JSON.stringify(target)});</script>
 </head>

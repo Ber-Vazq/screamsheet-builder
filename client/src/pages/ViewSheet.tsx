@@ -210,7 +210,7 @@ export default function ViewSheet() {
       <footer className="relative z-10 border-t border-border/60 bg-background/70 backdrop-blur" data-testid="view-footer">
         <div className="mx-auto max-w-3xl px-4 py-4 flex flex-col items-center gap-2 text-center">
           <ParodyDisclaimer className="justify-center text-left sm:text-center" />
-          <MadeWithLink />
+          {artifact && <MadeWithLink artifact={artifact} />}
         </div>
       </footer>
     </div>

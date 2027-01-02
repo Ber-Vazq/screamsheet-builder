@@ -1,0 +1,123 @@
+/* These pages are readable before any editor JavaScript loads. */
+:root {
+  color-scheme: dark;
+  --ink: #e7eef8;
+  --soft: #afc1d5;
+  --line: #344255;
+  --ice: #9bdeff;
+  background: #0a0e16;
+  color: var(--ink);
+  font: 500 100%/1.5 Rajdhani, sans-serif;
+  scrollbar-color: #516582 #0a0e16;
+}
+* { box-sizing: border-box; }
+::selection { background: var(--ice); color: #0a0e16; }
+body, p, figure, h1, h2 { margin: 0; }
+.wrap { width: min(70rem, 100% - 3rem); margin-inline: auto; }
+a { color: var(--ice); text-underline-offset: .22em; }
+a:hover { color: white; }
+a:focus-visible { outline: 3px solid var(--ice); outline-offset: 5px; }
+a:active { opacity: .8; }
+header { border-bottom: 1px solid var(--line); background: #0e1420; }
+header .wrap { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; }
+header a, nav a, .session { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; font-size: 1.125rem; }
+.brand {
+  text-decoration: none;
+  color: var(--ink);
+  font: 700 .875rem Orbitron, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.brand span { color: var(--ice); }
+.brand img { margin-right: .6rem; }
+article {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.4rem 6%;
+  align-items: start;
+  margin-block: 4rem;
+  font-size: 1.1875rem;
+}
+h1, h2 { text-wrap: balance; }
+h1 {
+  font: 700 2.5rem/1.15 Orbitron, sans-serif;
+  letter-spacing: -.025em;
+  margin-bottom: 1.25rem;
+}
+.intro { font-size: 1.375rem; line-height: 1.4; }
+.intro > p { max-width: 46ch; }
+.edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .85rem;
+  min-height: 3.125rem;
+  margin: 1.5rem 0 .65rem;
+  padding: .7rem 1.25rem;
+  background: var(--ice);
+  color: #0b1423;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: .375rem;
+}
+.edit svg { width: 1.25rem; flex: none; }
+.edit:hover { background: #c5ebff; color: #0b1423; }
+@media (prefers-reduced-motion: no-preference) {
+  .edit svg { transition: transform .18s ease-out; }
+  .edit:hover svg, .edit:focus-visible svg { transform: translateX(.2rem); }
+}
+.note, figure, footer { color: var(--soft); font-size: 1rem; }
+.sample {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 100%;
+  min-width: 0;
+}
+figure {
+  padding-top: .25rem;
+  text-align: center;
+}
+figure a { display: block; cursor: zoom-in; font-weight: 600; }
+figure img {
+  display: block;
+  margin-inline: auto;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 14px 35px rgb(0 0 0 / .35);
+}
+figure span { display: inline-block; text-decoration: underline; padding: 1rem 0 .5rem; }
+[data-guide="text"] figure img { max-width: 20rem; }
+figcaption { max-width: 44ch; margin-inline: auto; }
+section { max-width: 65ch; }
+h2 { font-size: 1.625rem; line-height: 1.15; font-weight: 700; margin-bottom: .75rem; }
+ol { margin: 1rem 0 0; padding-left: 1.45rem; }
+aside { margin-top: 2.3rem; }
+li { padding-left: .45rem; }
+li + li { margin-top: .8rem; }
+li::marker { color: var(--ice); font-weight: 700; font-variant-numeric: tabular-nums; }
+.session { margin-top: .65rem; }
+nav, footer { border-top: 1px solid var(--line); padding-block: 1.75rem; }
+nav { display: flex; align-items: center; flex-wrap: wrap; column-gap: 1.75rem; }
+nav h2 { margin: 0; font-size: 1.375rem; }
+footer p { max-width: 76ch; line-height: 1.4; }
+@media (max-width: 58rem) {
+  .wrap { width: min(38rem, 100% - 2.25rem); }
+  article { grid-template-columns: minmax(0, 1fr); margin-block: 2.3rem; gap: 2rem; }
+  .sample { display: contents; }
+  .sample aside { order: 1; margin-top: 0; }
+  h1 { font-size: 2rem; }
+  .intro { font-size: 1.25rem; }
+  nav h2 { flex-basis: 100%; margin-bottom: .5rem; }
+}
+@media (max-width: 29rem) {
+  .brand { font-size: .75rem; letter-spacing: .06em; }
+  .brand img { margin-right: .375rem; width: 1.625rem; }
+  header .wrap { min-height: 3.75rem; }
+  h1 { font-size: 1.75rem; }
+  .edit { width: 100%; }
+  .note { text-align: center; }
+}
+@media (max-width: 21rem) {
+  .brand img { display: none; }
+  h1 { font-size: 1.5rem; overflow-wrap: anywhere; }
+}
